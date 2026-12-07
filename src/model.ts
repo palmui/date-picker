@@ -1,0 +1,26 @@
+import { formatDateText, civilDayNumber } from '@shelamkoff/date-picker/core';
+import type { CalendarSelectionValue, CalendarSelectionMode } from '@shelamkoff/date-picker';
+
+export function pickerSelectionKey(value: CalendarSelectionValue | string | undefined):string {
+  if(value===null||value===undefined)return '';
+  if(typeof value==='string')return 'text:'+value;
+  if(value instanceof Date)return 'date:'+value.getTime();
+  if('start' in value)return 'range:'+value.start?.getTime()+'/'+value.end?.getTime();
+  return 'multiple:'+value.map(date=>date.getTime()).join(',');
+}
+export function normalizeCalendarSelection(value: CalendarSelectionValue | undefined,mode:CalendarSelectionMode):CalendarSelectionValue{
+  if(mode==='multiple')return Array.isArray(value)?value:[];
+  if(mode==='range')return value&&'start' in value?value:{start:null,end:null};
+  return value instanceof Date?value:null;
+}
+export function calendarFormValue(value:CalendarSelectionValue):string|readonly string[]{
+  if(value===null)return '';
+  if(value instanceof Date)return formatDateText(value,'iso');
+  if('start' in value)return value.start&&value.end?formatDateText(value.start,'iso')+'/'+formatDateText(value.end,'iso'):'';
+  return value.map(date=>formatDateText(date,'iso'));
+}
+export function inclusiveRangeDays(value:CalendarSelectionValue):number{
+  if(!value||!('start' in value)||!value.start||!value.end)return 0;
+  const ordinal=(date:Date)=>civilDayNumber(date.getFullYear(),date.getMonth()+1,date.getDate());
+  return Math.max(0,ordinal(value.end)-ordinal(value.start)+1);
+}

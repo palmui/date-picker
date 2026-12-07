@@ -1,0 +1,131 @@
+@import '@shelamkoff/date-picker/style.css';
+
+.palm-ui-date-picker {
+  --sdp-text: var(--palm-color-text-primary);
+  --sdp-muted: var(--palm-color-text-muted);
+  --sdp-surface: var(--palm-field-appearance-background, var(--palm-dropdown-menu-background));
+  --sdp-surface-raised: var(--palm-color-bg-surface-raised);
+  --sdp-surface-hover: var(--palm-dropdown-menu-hover);
+  --sdp-control-bg: var(--palm-color-bg-surface);
+  --sdp-control-hover: var(--palm-color-bg-surface-raised);
+  --sdp-border: var(--palm-color-border-subtle);
+  --sdp-border-hover: var(--palm-color-border-field-filled-hover);
+  --sdp-line-soft: var(--palm-color-border-subtle);
+  --sdp-focus: var(--palm-color-border-field-focus);
+  --sdp-negative: var(--palm-field-invalid);
+  --sdp-selected-bg: var(--palm-button-primary-background);
+  --sdp-selected-text: var(--palm-button-primary-foreground);
+  --sdp-range-bg: var(--palm-color-tone-accent-soft);
+  --sdp-radius: var(--palm-radius-control);
+  --sdp-radius-sm: min(var(--palm-radius-control), var(--palm-space-2));
+  --sdp-radius-card: var(--palm-dropdown-menu-radius);
+  --sdp-control-height: var(--palm-control-height);
+  --sdp-option-font-size: var(--palm-font-size-sm);
+  --sdp-font: var(--palm-font-family-sans);
+  --sdp-z-index: var(--palm-layer-dropdown);
+  --sdp-shadow: none;
+  display: grid;
+  gap: var(--palm-space-2);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+[data-palm-theme="graphite"] .palm-ui-date-picker {
+  --sdp-surface-raised: color-mix(in srgb, var(--sdp-surface) 86%, var(--sdp-text));
+}
+
+.palm-ui-date-picker .sdp-datepicker__value { font-size: var(--palm-font-size-base); }
+.palm-ui-date-picker:is(.palm-ui-field-appearance--transparent, .palm-ui-field-appearance--transparent-strong) {
+  --sdp-surface: var(--palm-dropdown-menu-background);
+}
+.palm-ui-date-picker__popup {
+  background: var(--sdp-surface);
+  border-color: var(--palm-field-appearance-border, var(--palm-dropdown-menu-border));
+}
+.palm-ui-date-picker__field { min-inline-size: 0; }
+.palm-ui-date-picker__content {
+  --palm-ui-date-picker-min-width: 16rem;
+  inline-size: min(
+    calc(max(var(--palm-ui-date-picker-anchor-width), var(--palm-ui-date-picker-min-width)) - 2 * var(--palm-control-border-width)),
+    calc(100vw - 2 * var(--palm-dropdown-menu-viewport-margin) - 2 * var(--palm-control-border-width))
+  );
+  min-inline-size: 0;
+  padding: 0;
+  container-type: inline-size;
+}
+.palm-ui-date-picker__content--range-months { --palm-ui-date-picker-min-width: 33rem; }
+.palm-ui-date-picker__content--range-presets { --palm-ui-date-picker-min-width: 32rem; }
+.palm-ui-date-picker__content--range-both { --palm-ui-date-picker-min-width: 46rem; }
+.palm-ui-date-picker__inline { container-type: inline-size; }
+.palm-ui-date-picker__range-layout { display: grid; min-inline-size: 0; }
+.palm-ui-date-picker__range-layout > * { min-inline-size: 0; }
+.palm-ui-date-picker__presets {
+  display: flex;
+  gap: var(--palm-space-1);
+  overflow-x: auto;
+  padding: var(--palm-space-2);
+  border-block-end: var(--palm-control-border-width) solid var(--sdp-line-soft);
+}
+.palm-ui-date-picker__presets > button { display: flex; align-items: center; justify-content: space-between; gap: var(--palm-space-2); flex: none; }
+.palm-ui-date-picker__presets > [aria-pressed="true"] { background: var(--sdp-surface-hover); }
+.palm-ui-date-picker__range-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--palm-space-2);
+  padding: var(--palm-space-2) var(--palm-space-3);
+  border-block-start: var(--palm-control-border-width) solid var(--sdp-line-soft);
+}
+.palm-ui-date-picker__range-footer > span { margin-inline-end: auto; }
+.palm-ui-date-picker__popup .palm-ui-date-picker__range-footer {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
+  background: var(--sdp-surface);
+}
+@container (max-width: 25rem) {
+  .palm-ui-date-picker__range-footer > span { flex-basis: 100%; }
+}
+@container (min-width: 32rem) {
+  .palm-ui-date-picker__range-layout--presets { grid-template-columns: 12rem minmax(0, 1fr); }
+  .palm-ui-date-picker__presets {
+    flex-direction: column;
+    border-block-end: 0;
+    border-inline-end: var(--palm-control-border-width) solid var(--sdp-line-soft);
+  }
+}
+.palm-ui-date-picker__content--time { --palm-ui-date-picker-min-width: 10rem; }
+.palm-ui-date-picker__content--wide { --palm-ui-date-picker-min-width: 23rem; }
+@media (max-width: 480px) { .palm-ui-date-picker__content--wide { --palm-ui-date-picker-min-width: 20rem; } }
+.palm-ui-date-picker__content .sdp-datepicker__popover { border: 0; border-radius: 0; background: transparent; }
+.palm-ui-date-picker__content .sdp-period { border: 0; border-radius: 0; background: transparent; }
+[data-palm-theme="graphite"] .palm-ui-date-picker .sdp-period__cell[aria-current="date"][aria-pressed="true"]::after {
+  content: none;
+}
+@media (hover: hover) {
+  [data-palm-theme="graphite"] .palm-ui-date-picker :is(
+    .sdp-period__cell, .sdp-calendar__nav, .sdp-calendar__caption, .sdp-calendar__action, .sdp-datepicker__now,
+    .sdp-calendar__day:not(.is-selected, .is-range-start, .is-range-end)
+  ):hover:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) {
+    background: var(--sdp-surface-raised);
+  }
+  [data-palm-theme="graphite"] .palm-ui-date-picker .sdp-period__cell[aria-pressed="true"]:hover:not(:disabled, [aria-disabled="true"]) {
+    background: var(--palm-button-primary-hover);
+  }
+}
+.palm-ui-date-picker__calendar-time-wheels { border-block-start: var(--palm-control-border-width) solid var(--palm-color-border-subtle); }
+.palm-ui-date-picker__calendar-time-wheels .sdp-datepicker__popover { border: 0; background: transparent; }
+.palm-ui-date-picker .sdp-datepicker:not(.is-disabled):focus-within .sdp-datepicker__control { box-shadow: none; }
+.palm-ui-date-picker .sdp-datepicker__trigger:focus-visible,
+.palm-ui-date-picker .sdp-datepicker__clear:focus-visible {
+  outline: var(--palm-control-border-width) solid var(--sdp-focus);
+  outline-offset: calc(-1 * var(--palm-control-border-width));
+  border-radius: var(--sdp-radius);
+}
+
+@media (forced-colors: active) {
+  .palm-ui-date-picker .sdp-calendar__day.is-selected,
+  .palm-ui-date-picker .sdp-wheel__option.is-selected { outline: 1px solid Highlight; outline-offset: -1px; }
+  .palm-ui-date-picker .sdp-calendar__cell::before { background: Highlight; opacity: 0.35; forced-color-adjust: none; }
+  .palm-ui-date-picker .sdp-wheel:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}

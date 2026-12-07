@@ -1,0 +1,8 @@
+<!doctype html><html lang="en" data-palm-theme="midnight"><head><meta charset="utf-8"><title>Calendar adapters</title></head><body><main id="host"><span id="keep">Keep</span></main><script type="module">
+import {mountCalendarDatePicker,mountWheelDatePicker,mountTimePicker,mountPeriodPicker,parseCivilDate} from '../../dist/index.js';import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';import '../../styles/index.css';
+const host=document.querySelector('#host'),calendar=mountCalendarDatePicker(host,{inline:true,value:parseCivilDate('2026-07-14'),locale:'en',now:()=>parseCivilDate('2026-07-14')});
+const wheel=mountWheelDatePicker(host,{inline:true,value:parseCivilDate('2026-07-14'),locale:'en'});
+const time=mountTimePicker(host,{inline:true,value:'09:30',locale:'en'});
+const period=mountPeriodPicker(host,{inline:true,precision:'month',value:'2026-07',locale:'en'});
+window.api={calendar,wheel,time,period};document.body.dataset.ready='true';
+</script></body></html>
