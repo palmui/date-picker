@@ -6,3 +6,4 @@ export * from './native.js';
 export * from './field.js';
 export * from './text-fields.js';
 export type { EditablePickerBinding, NativePickerChangeReason, NativePickerValueOptions } from './editable.js';
+export * from './date-field.js';

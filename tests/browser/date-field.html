@@ -1,0 +1,7 @@
+<!doctype html><html lang="en" data-palm-theme="midnight"><head><meta charset="utf-8"><title>Editable date picker</title><style>body{width:800px}</style></head><body><form id="form"><main id="host"><span id="keep">Keep</span></main></form><script type="module">
+import {mountDatePickerField,parseCivilDate,formatCivilDate} from '../../dist/index.js';import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';import '@palmui/popover/dropdown-menu.css';import '../../styles/index.css';
+const host=document.querySelector('#host'),events=[],now=()=>parseCivilDate('2026-07-14');
+const date=mountDatePickerField(host,{name:'date',label:'Date',format:'iso',value:parseCivilDate('2026-07-14'),options:{view:'wheel',locale:'en',now,clearable:true},onChange:(value,reason)=>events.push([value instanceof Date?formatCivilDate(value):value,reason])});
+const range=mountDatePickerField(host,{name:'range',label:'Range',format:'iso',value:{start:null,end:null},options:{view:'calendar',mode:'range',months:2,presets:true,confirm:true,locale:'en',now},onChange:(value,reason)=>events.push([value.start&&formatCivilDate(value.start),value.end&&formatCivilDate(value.end),reason])});
+window.api={date,range,events,now};document.body.dataset.ready='true';
+</script></body></html>

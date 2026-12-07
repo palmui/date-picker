@@ -1,0 +1,19 @@
+import {test,expect} from '@playwright/test';
+test.beforeEach(async({page})=>{await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
+test('date field rejects invalid date, commits form value and supports a calendar-time inline switch',async({page})=>{
+ const input=page.getByRole('combobox',{name:'Date'});await input.fill('2026-02-31');await input.press('Enter');await expect(input).toHaveAttribute('aria-invalid','true');
+ await input.fill('2026-07-20');await input.press('Enter');await expect(input).toHaveValue('2026-07-20');expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('date'))).toBe('2026-07-20');
+ await page.evaluate(()=>window.api.date.update({options:{view:'calendar',enableTime:true,locale:'en',inline:true,now:window.api.now}}));await expect(input).toHaveCount(0);await expect(page.locator('.palm-ui-date-picker__calendar-time-wheels')).toBeVisible();
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['2026-07-20','input']]);
+});
+test('range presets draft does not change the form until apply, and Escape discards the next draft',async({page})=>{
+ const input=page.getByRole('combobox',{name:'Range'});await input.press('ArrowDown');await expect(page.getByRole('dialog',{name:'Date picker'})).toBeVisible();
+ await page.getByRole('button',{name:'Last 7 days',exact:true}).click();
+ expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('range'))).toBe('');
+ await page.getByRole('button',{name:'Apply',exact:true}).click();await expect(input).toHaveValue(/2026-07-08.*2026-07-14/);
+ expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('range'))).toBe('2026-07-08/2026-07-14');
+ await input.press('ArrowDown');await page.getByRole('button',{name:'Last 30 days',exact:true}).click();await page.keyboard.press('Escape');
+ await expect(input).toHaveValue(/2026-07-08.*2026-07-14/);
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['2026-07-08','2026-07-14','select']]);
+ await page.evaluate(()=>{window.api.date.destroy();window.api.range.destroy();});await expect(page.locator('.palm-ui-date-picker')).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
+});

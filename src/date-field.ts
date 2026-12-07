@@ -1,0 +1,179 @@
+import { CalendarDatePicker, CalendarSelectionController, DatePicker, DatePickerController, TimePicker, formatTimeValue, type CalendarSelectionValue, type CalendarSelectionMode, type CalendarChangeReason, type DatePickerChangeReason } from '@shelamkoff/date-picker';
+import { dateTextPlaceholder, formatDateText, formatSelectionText, parseDateText, parseSelectionText, resolveDateFormat } from '@shelamkoff/date-picker/core';
+import { normalizeCalendarSelection, calendarFormValue, inclusiveRangeDays, definedPickerOptions, pickerSelectionKey } from './model.js';
+import { defaultDateRangePresets } from './range-presets.js';
+import { pickerIcon } from './icons.js';
+import { createWidgetSlot } from './widget-slot.js';
+import { mountEditablePicker, type NativePickerValueOptions, type EditableConfig, type EditablePanel, type PickerContext } from './editable.js';
+import type { DatePickerProps, CalendarPickerOptions, DateTimePickerOptions, TimePickerOptions, DateRangePreset } from './types.js';
+
+export interface NativeDatePickerFieldOptions extends DatePickerProps<CalendarSelectionMode>,NativePickerValueOptions<CalendarSelectionValue>{}
+type Context=PickerContext<NativeDatePickerFieldOptions,CalendarSelectionValue>;
+const russian=(locale?:string)=>/^ru(?:-|$)/i.test(locale??'');
+const mode=(props:NativeDatePickerFieldOptions)=>props.options?.mode??'single';
+function kind(props:NativeDatePickerFieldOptions){
+  const o=props.options??{};
+  return mode(props)!=='single'||(o.view==='calendar'&&!o.enableTime)?'calendar':o.view==='calendar'?'calendar-time':'wheel';
+}
+const locked=(props:NativeDatePickerFieldOptions)=>Boolean(props.options?.disabled||props.options?.readOnly);
+const format=(props:NativeDatePickerFieldOptions)=>resolveDateFormat(props.format??'locale',props.options?.locale);
+const confirming=(props:NativeDatePickerFieldOptions)=>kind(props)==='calendar'&&mode(props)==='range'&&Boolean(props.options?.confirm);
+function presets(props:NativeDatePickerFieldOptions):readonly DateRangePreset[]{
+  const o=props.options;
+  return mode(props)!=='range'||!o?.presets?[]:o.presets===true?defaultDateRangePresets(russian(o.locale)):o.presets;
+}
+const calendarLabels={pickerLabel:'Выбор даты',todayLabel:'Сегодня',clearLabel:'Очистить дату',previousMonthLabel:'Предыдущий месяц',nextMonthLabel:'Следующий месяц',monthLabel:'Месяц',yearLabel:'Год',previousYearLabel:'Предыдущий год',nextYearLabel:'Следующий год',previousYearsLabel:'Предыдущие годы',nextYearsLabel:'Следующие годы',backToCalendarLabel:'К календарю'};
+function calendarSettings(props:NativeDatePickerFieldOptions):CalendarPickerOptions{
+ const o=props.options??{};
+ const {formatValue:_format,...rest}=o;
+ return {...(russian(o.locale)?calendarLabels:{}),monthYearNavigation:true,...rest,mode:mode(props),inline:true,
+   months:mode(props)==='range'&&o.months===2?2:1,showToday:o.showToday??o.showNow,clearable:Boolean(o.inline&&o.clearable),formatValue:null};
+}
+function dateSettings(props:NativeDatePickerFieldOptions):DateTimePickerOptions{
+ const o=props.options??{};
+ return {...(russian(o.locale)?{pickerLabel:'Выбор даты',nowLabel:'Сейчас',clearLabel:'Очистить дату',dayLabel:'День',monthLabel:'Месяц',yearLabel:'Год',hourLabel:'Часы',minuteLabel:'Минуты'}:{}),...o,inline:true,clearable:Boolean(o.inline&&o.clearable)};
+}
+function validSelection(props:NativeDatePickerFieldOptions,value:CalendarSelectionValue):CalendarSelectionValue|undefined{
+ try{return new CalendarSelectionController(definedPickerOptions(calendarSettings(props)),value).value;}
+ catch(error){if(error instanceof RangeError)return undefined;throw error;}
+}
+function dateValue(value:CalendarSelectionValue):Date|null{return value instanceof Date?value:null;}
+function normalizeDate(props:NativeDatePickerFieldOptions,value:Date):Date|null{
+ return new DatePickerController(definedPickerOptions(dateSettings(props)),value).value;
+}
+function make<K extends keyof HTMLElementTagNameMap>(document:Document,tag:K,cls=''):HTMLElementTagNameMap[K]{const element=document.createElement(tag);element.className=cls;return element;}
+function button(document:Document,classes:string){const element=make(document,'button',classes);element.type='button';return element;}
+function action(document:Document,variant:string){
+ const element=button(document,'palm-ui-button palm-ui-button--'+variant+' palm-ui-button--sm'),label=make(document,'span','palm-ui-button__content');element.append(label);return {element,label};
+}
+
+function configuration():EditableConfig<NativeDatePickerFieldOptions,CalendarSelectionValue>{
+ let draft:CalendarSelectionValue|undefined;
+ function calendarPanel(content:HTMLElement,context:Context):EditablePanel{
+   const document=content.ownerDocument,layout=make(document,'div','palm-ui-date-picker__range-layout'),presetList=make(document,'div','palm-ui-date-picker__presets');
+   presetList.setAttribute('role','group');
+   const host=make(document,'div','palm-ui-date-picker__mount');layout.append(host);content.append(layout);
+   const footer=make(document,'div','palm-ui-date-picker__range-footer'),summary=make(document,'span');summary.setAttribute('aria-live','polite');
+   const cancel=action(document,'ghost'),apply=action(document,'primary');footer.append(summary,cancel.element,apply.element);
+   const presetButtons:HTMLButtonElement[]=[];
+   let presetValues:(CalendarSelectionValue|undefined)[]=[];
+   let disposed=false;
+   const current=()=>confirming(context.options())&&draft!==undefined?draft:context.value();
+   function select(value:CalendarSelectionValue,reason:CalendarChangeReason){
+     const props=context.options();if(locked(props)||disposed)return;
+     if(confirming(props)){draft=value;context.refresh();return;}
+     const complete=mode(props)!=='range'||Boolean(value&&'end'in value&&value.end);
+     const close=!props.options?.inline&&(reason==='clear'||(complete&&(props.options?.closeOnSelect??mode(props)!=='multiple')));
+     context.publish(value,reason==='today'&&mode(props)==='single'?'now':reason,close);
+   }
+   const widget=createWidgetSlot<CalendarSelectionValue,CalendarPickerOptions,CalendarChangeReason>(host,(element,settings)=>new CalendarDatePicker(element,settings),select,(next,previous)=>next.mode!==previous.mode);
+   function sync(){
+     if(disposed)return;
+     const props=context.options(),settings=calendarSettings(props),value=current(),ru=russian(settings.locale),items=presets(props);
+     widget.sync(settings,value);
+     layout.classList.toggle('palm-ui-date-picker__range-layout--presets',Boolean(items.length));
+     if(items.length){
+       if(presetList.parentNode!==layout)layout.prepend(presetList);
+       presetList.setAttribute('aria-label',ru?'Готовые диапазоны':'Range presets');
+       const today=settings.now?.()??new Date();
+       presetValues=items.map(({value})=>{const range=typeof value==='function'?value(new Date(today)):value;return range.start&&range.end?validSelection(props,range):undefined;});
+       while(presetButtons.length>items.length)presetButtons.pop()?.remove();
+       for(const [index,item] of items.entries()){
+         let control=presetButtons[index];if(!control){control=button(document,'sdp-calendar__action');control.dataset.index=String(index);presetButtons.push(control);presetList.append(control);}
+         const match=presetValues[index]!==undefined&&pickerSelectionKey(presetValues[index])===pickerSelectionKey(value);
+         control.setAttribute('aria-pressed',String(match));control.disabled=presetValues[index]===undefined||locked(props);
+         control.replaceChildren(item.label);if(match)control.append(pickerIcon(document,'check'));
+       }
+     }else{presetList.remove();presetValues=[];}
+     if(confirming(props)){
+       const days=inclusiveRangeDays(value);
+       const count=days?new Intl.NumberFormat(settings.locale,{style:'unit',unit:'day',unitDisplay:'long'}).format(days):'';
+       summary.textContent=formatSelectionText(value,format(props))+(count?' · '+count:'');
+       cancel.label.textContent=ru?'Отмена':'Cancel';apply.label.textContent=ru?'Применить':'Apply';apply.element.disabled=!days||locked(props);
+       if(footer.parentNode!==content)content.append(footer);
+     }else footer.remove();
+   }
+   function choosePreset(event:MouseEvent){
+     if(event.defaultPrevented||disposed)return;const target=event.target as Element|null,control=target?.closest?.<HTMLButtonElement>('button[data-index]');
+     if(!control||control.matches(':disabled')||!presetButtons.includes(control))return;const value=presetValues[Number(control.dataset.index)];if(value!==undefined)select(value,'select');
+   }
+   function discard(){draft=undefined;context.refresh();context.close();}
+   function commit(){const props=context.options(),value=current();if(locked(props)||!value||!('start'in value)||!value.start||!value.end||!inclusiveRangeDays(value))return;const valid=validSelection(props,value);if(valid!==undefined)context.publish(valid,'select',true);}
+   presetList.addEventListener('click',choosePreset);cancel.element.addEventListener('click',discard);apply.element.addEventListener('click',commit);
+   return {sync,focus:widget.focus,destroy(){if(disposed)return;disposed=true;presetList.removeEventListener('click',choosePreset);cancel.element.removeEventListener('click',discard);apply.element.removeEventListener('click',commit);try{widget.destroy();}finally{layout.remove();footer.remove();}}};
+ }
+ function wheelPanel(content:HTMLElement,context:Context):EditablePanel{
+   const host=make(content.ownerDocument,'div','palm-ui-date-picker__mount');content.append(host);
+   const widget=createWidgetSlot<Date|null,DateTimePickerOptions,DatePickerChangeReason>(host,(element,settings)=>new DatePicker(element,settings),(value,reason)=>{if(!locked(context.options()))context.publish(value,reason);});
+   return {sync:()=>widget.sync({...dateSettings(context.options()),disabled:locked(context.options())},dateValue(context.value())),focus:widget.focus,destroy(){try{widget.destroy();}finally{host.remove();}}};
+ }
+ function calendarTimePanel(content:HTMLElement,context:Context):EditablePanel{
+   const document=content.ownerDocument,root=make(document,'div','palm-ui-date-picker__calendar-time'),calendarHost=make(document,'div'),timeHost=make(document,'div','palm-ui-date-picker__calendar-time-wheels');root.append(calendarHost,timeHost);content.append(root);
+   function emit(value:Date,reason:DatePickerChangeReason){if(!locked(context.options()))context.publish(normalizeDate(context.options(),value),reason);}
+   const calendar=createWidgetSlot<CalendarSelectionValue,CalendarPickerOptions,CalendarChangeReason>(calendarHost,(element,settings)=>new CalendarDatePicker(element,settings),(selected,reason)=>{
+     if(locked(context.options()))return;
+     if(selected===null){context.publish(null,'clear',!context.options().options?.inline);return;}
+     if(!(selected instanceof Date))return;
+     const before=dateValue(context.value()),next=new Date(selected);
+     if(before)next.setHours(before.getHours(),before.getMinutes(),0,0);
+     emit(next,reason==='today'?'now':'select');
+   });
+   const time=createWidgetSlot<string|null,TimePickerOptions,DatePickerChangeReason>(timeHost,(element,settings)=>new TimePicker(element,settings),(selected,reason)=>{
+     if(!selected||locked(context.options()))return;
+     const [hour,minute]=selected.split(':').map(Number),value=dateValue(context.value())??context.options().options?.now?.()??new Date(),next=new Date(value);
+     next.setHours(hour!,minute!,0,0);emit(next,reason);
+   });
+   function sync(){
+     const props=context.options(),settings=dateSettings(props),value=dateValue(context.value()),day=(date:Date)=>date.getFullYear()+'/'+date.getMonth()+'/'+date.getDate(),active=value?day(value):'';
+     calendar.sync({...calendarSettings(props),mode:'single',months:1,presets:false,confirm:false,pickerLabel:settings.pickerLabel,clearable:settings.clearable},value);
+     time.sync({inline:true,locale:settings.locale,disabled:locked(props),minuteStep:settings.minuteStep,visibleRows:settings.visibleRows,loop:settings.loop,hourLabel:settings.hourLabel,minuteLabel:settings.minuteLabel,
+       minTime:settings.minDate&&day(settings.minDate)===active?formatTimeValue(settings.minDate):null,
+       maxTime:settings.maxDate&&day(settings.maxDate)===active?formatTimeValue(settings.maxDate):null,
+       pickerLabel:russian(settings.locale)?'Выбор времени':'Time picker'},value?formatTimeValue(value):null);
+   }
+   return {sync,focus:calendar.focus,destroy(){try{calendar.destroy();}finally{try{time.destroy();}finally{root.remove();}}}};
+ }
+ return {
+   normalize(value,props){return normalizeCalendarSelection(value,mode(props));},
+   presentation(props,value){
+     const o=props.options??{},isCalendar=kind(props)==='calendar',settings=isCalendar?calendarSettings(props):dateSettings(props),selected=dateValue(value),ru=russian(o.locale),fmt=format(props);
+     const twoMonths=isCalendar&&mode(props)==='range'&&o.months===2,withPresets=isCalendar&&Boolean(presets(props).length);
+     const rangeWidth=twoMonths?(withPresets?'both':'months'):withPresets?'presets':undefined;
+     const datePlaceholder=dateTextPlaceholder(fmt,!isCalendar&&Boolean(o.enableTime));
+     return {...props,value:isCalendar?formatSelectionText(value,fmt):selected?formatDateText(selected,fmt,o.enableTime):'',
+       formValue:isCalendar?calendarFormValue(value):selected?formatDateText(selected,'iso',o.enableTime):'',
+       displayValue:selected&&mode(props)==='single'?o.formatValue?.(new Date(selected)):undefined,
+       id:o.triggerId??undefined,ariaLabel:o.ariaLabel??undefined,ariaLabelledby:o.ariaLabelledby??undefined,describedBy:o.ariaDescribedby??undefined,
+       invalid:o.invalid,inline:o.inline,disabled:o.disabled,readonly:o.readOnly,clearable:o.clearable,align:o.popoverAlign,wide:kind(props)==='wheel'&&Boolean(o.enableTime),rangeWidth,
+       dialogLabel:settings.pickerLabel??'Date picker',clearLabel:settings.clearLabel??'Clear date',placeholder:o.placeholder??(isCalendar&&mode(props)==='range'?datePlaceholder+' – '+datePlaceholder:datePlaceholder),
+       invalidMessage:isCalendar?(ru?'Введите допустимую дату или диапазон.':'Enter a selectable date or range.'):(ru?'Введите корректную дату.':'Enter a valid date.')};
+   },
+   parse(text,props,current){
+     if(kind(props)==='calendar'){
+       const parsed=parseSelectionText(text,format(props),mode(props));if(parsed===undefined)return undefined;
+       const valid=validSelection(props,parsed);
+       if(valid===undefined||(text&&confirming(props)&&(!valid||!('end'in valid)||!valid.end)))return undefined;
+       return valid;
+     }
+     if(!text)return null;
+     const parsed=parseDateText(text,format(props),props.options?.enableTime,dateValue(current));
+     if(parsed===undefined||parsed===null)return undefined;
+     try{return normalizeDate(props,parsed);}catch(error){if(error instanceof RangeError)return undefined;throw error;}
+   },
+   panel(content,context){
+     let active:EditablePanel|undefined,view:ReturnType<typeof kind>|undefined,disposed=false;
+     return {sync(){
+       if(disposed)return;const next=kind(context.options());
+       if(next!==view||!active){
+         active?.destroy();active=undefined;view=next;
+         active=next==='calendar'?calendarPanel(content,context):next==='calendar-time'?calendarTimePanel(content,context):wheelPanel(content,context);
+       }
+       active.sync();
+     },focus(){active?.focus();},destroy(){if(disposed)return;disposed=true;active?.destroy();active=undefined;}};
+   },
+   resetDraft(){draft=undefined;}
+ };
+}
+export function mountDatePickerField(host:HTMLElement,options:NativeDatePickerFieldOptions={}){
+ return mountEditablePicker(host,options,configuration());
+}
