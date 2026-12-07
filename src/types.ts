@@ -7,21 +7,24 @@ export interface DateRangePreset {
   value: CalendarRange | ((today: Date) => CalendarRange)
 }
 
+/** Allow explicit undefined at reactive adapter boundaries without widening required members. */
+export type PickerOptional<T> = { [K in keyof T]: {} extends Pick<T,K> ? T[K] | undefined : T[K] };
+
 interface RangeOptions {
   months?: 1 | 2 | undefined
   presets?: boolean | readonly DateRangePreset[] | undefined
   confirm?: boolean | undefined
 }
 
-export type CalendarPickerOptions = Omit<CalendarDatePickerOptions, 'value' | 'onChange'> & RangeOptions
-export type DateTimePickerOptions = Omit<DatePickerWidgetOptions, 'value' | 'onChange' | 'timeOnly' | 'precision'>
+export type CalendarPickerOptions = PickerOptional<Omit<CalendarDatePickerOptions, 'value' | 'onChange'>> & RangeOptions
+export type DateTimePickerOptions = PickerOptional<Omit<DatePickerWidgetOptions, 'value' | 'onChange' | 'timeOnly' | 'precision'>>
   & Omit<CalendarPickerOptions, 'formatValue' | 'mode' | keyof DatePickerWidgetOptions>
-  & { view?: 'wheel' | 'calendar' }
-export type DatePickerOptions<Mode extends CalendarSelectionMode = 'single'> = DateTimePickerOptions & { mode?: Mode }
+  & { view?: 'wheel' | 'calendar' | undefined }
+export type DatePickerOptions<Mode extends CalendarSelectionMode = 'single'> = DateTimePickerOptions & { mode?: Mode | undefined }
 export type DatePickerValue<Mode extends CalendarSelectionMode = 'single'> =
   Mode extends 'range' ? CalendarRange : Mode extends 'multiple' ? readonly Date[] : Date | null
-export type TimePickerOptions = Omit<TimePickerWidgetOptions, 'value' | 'onChange'>
-export type PeriodPickerOptions = Omit<PeriodPickerConfiguration, 'value' | 'onChange'> & { inline?: boolean }
+export type TimePickerOptions = PickerOptional<Omit<TimePickerWidgetOptions, 'value' | 'onChange'>>
+export type PeriodPickerOptions = PickerOptional<Omit<PeriodPickerConfiguration, 'value' | 'onChange'>> & { inline?: boolean | undefined }
 
 export interface PickerFieldProps {
   name?: string | undefined
@@ -52,5 +55,5 @@ export interface CalendarDatePickerProps extends PickerFieldProps {
   align?: 'start' | 'end' | undefined
 }
 
-export interface TimePickerProps extends PickerFieldProps { options?: TimePickerOptions }
-export interface PeriodPickerProps extends PickerFieldProps { options?: PeriodPickerOptions }
+export interface TimePickerProps extends PickerFieldProps { options?: TimePickerOptions | undefined }
+export interface PeriodPickerProps extends PickerFieldProps { options?: PeriodPickerOptions | undefined }
