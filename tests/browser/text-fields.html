@@ -1,0 +1,7 @@
+<!doctype html><html lang="en" data-palm-theme="midnight"><head><meta charset="utf-8"><title>Time and period fields</title><style>body{width:640px}</style></head><body><form id="form"><main id="host"><span id="keep">Keep</span></main></form><script type="module">
+import {mountTimePickerField,mountPeriodPickerField} from '../../dist/index.js';import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';import '@palmui/popover/dropdown-menu.css';import '../../styles/index.css';
+const host=document.querySelector('#host'),events=[];
+const time=mountTimePickerField(host,{name:'time',label:'Time',value:'09:30',options:{locale:'en',minuteStep:15,clearable:true},onChange:(value,reason)=>events.push([value,reason])});
+const period=mountPeriodPickerField(host,{name:'period',label:'Period',value:'2026-07',options:{locale:'en',precision:'month',min:'2026-01',max:'2026-12',clearable:true},onChange:(value,reason)=>events.push([value,reason])});
+window.api={time,period,events};document.body.dataset.ready='true';
+</script></body></html>

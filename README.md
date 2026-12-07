@@ -9,3 +9,5 @@ Use `@palmui/date-picker/civil` for civil date arithmetic without importing the 
 ## Shared editable field
 
 `mountPickerField(host, options)` is a framework-independent shell for text entry, custom validity, hidden form values, inline panels and anchored popovers. The caller supplies `submit`, `mountPanel` and optional `onOpenChange`. The shell never writes an unvalidated draft into form values, and owns all listeners and panel lifecycle. Load `@palmui/popover/dropdown-menu.css` with the date picker stylesheet.
+
+`mountTimePickerField` and `mountPeriodPickerField` use the shared editable field and the pinned wheel/period engines. Their `value`, `update`, `show`, `close`, `focus` and `destroy` APIs preserve ownership and emit only committed user changes. The upstream engine adapters remain available for callers that prefer the engine's own field.
