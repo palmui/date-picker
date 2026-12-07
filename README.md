@@ -5,3 +5,7 @@ Framework-independent civil date utilities, selection/form-value contracts, loca
 The native `mountWheelDatePicker`, `mountCalendarDatePicker`, `mountTimePicker` and `mountPeriodPicker` expose the upstream widget as `binding.widget` and remove only their own container on `destroy()`. The engine's own field controls are retained; the Palm custom editable field and composite range confirmation UI are separate adapter work. The exact modified engine archive is retained as a development fixture and requires the consumer to install the matching `@shelamkoff/date-picker` peer.
 
 Use `@palmui/date-picker/civil` for civil date arithmetic without importing the engine. A civil date is not a UTC timestamp.
+
+## Shared editable field
+
+`mountPickerField(host, options)` is a framework-independent shell for text entry, custom validity, hidden form values, inline panels and anchored popovers. The caller supplies `submit`, `mountPanel` and optional `onOpenChange`. The shell never writes an unvalidated draft into form values, and owns all listeners and panel lifecycle. Load `@palmui/popover/dropdown-menu.css` with the date picker stylesheet.
