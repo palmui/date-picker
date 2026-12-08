@@ -21,3 +21,38 @@ test('inline transition, silent updates, readonly and teardown',async({page})=>{
  await page.evaluate(()=>{window.api.field.destroy();window.api.field.destroy();});await expect(input).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
  expect(await page.evaluate(()=>window.api.panels)).toEqual(['mount','destroy','mount','destroy']);
 });
+
+test('requestSubmit commits the focused draft before form listeners read it',async({page})=>{
+ const input=page.getByRole('combobox',{name:'Date'});
+ await input.click();await input.fill('2026-09-10');
+ const result=await page.evaluate(()=>{
+   const form=document.querySelector('#form'),accepted=[];
+   form.addEventListener('submit',event=>{if(!event.defaultPrevented)accepted.push(new FormData(form).get('date'));event.preventDefault();});
+   form.requestSubmit();return {accepted,events:window.api.events};
+ });
+ expect(result).toEqual({accepted:['2026-09-10'],events:['2026-09-10']});
+});
+test('requestSubmit prevents submission of an invalid uncommitted draft',async({page})=>{
+ const input=page.getByRole('combobox',{name:'Date'});
+ await input.click();await input.fill('invalid');
+ const result=await page.evaluate(()=>{
+   const form=document.querySelector('#form');let accepted=false;
+   form.addEventListener('submit',event=>{accepted=!event.defaultPrevented;event.preventDefault();});
+   form.requestSubmit();return {accepted,value:new FormData(form).get('date'),events:window.api.events};
+ });
+ expect(result).toEqual({accepted:false,value:'2026-07-14',events:[]});
+ await expect(input).toHaveAttribute('aria-invalid','true');
+});
+test('submission follows external form ownership and releases its listener',async({page})=>{
+ const input=page.getByRole('combobox',{name:'Date'});
+ await page.evaluate(()=>{
+   const external=document.createElement('form');external.id='external';document.body.append(external);
+   window.api.field.update({form:'external'});
+   window.accepted=[];external.addEventListener('submit',event=>{if(!event.defaultPrevented)window.accepted.push(new FormData(external).get('date'));event.preventDefault();});
+ });
+ await input.fill('2026-10-11');
+ await page.evaluate(()=>document.querySelector('#external').requestSubmit());
+ expect(await page.evaluate(()=>window.accepted)).toEqual(['2026-10-11']);
+ await page.evaluate(()=>{window.api.field.destroy();document.querySelector('#external').requestSubmit();});
+ expect(await page.evaluate(()=>window.accepted)).toEqual(['2026-10-11',null]);
+});

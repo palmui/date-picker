@@ -61,6 +61,7 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
   const popup=make(document,'div'),content=make(document,'div');popup.id=id+'-panel';popup.append(content);
   let panel:PickerFieldPanel|undefined,positioner:Positioner|undefined,removeOutside:(()=>void)|undefined,observer:ResizeObserver|undefined;
   let hiddenInputs:HTMLInputElement[]=[];
+  let submitRoot:Node|undefined;
   let timeIcon:boolean|undefined;
   function measure(){
     if(disposed||options.inline)return;
@@ -155,7 +156,22 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
     visible=true;syncOpen();
     try{options.onOpenChange?.(true);if(!visible||disposed)return;mountPanel();position(focusPicker);}catch(cause){close();throw cause;}
   }
-  function edit(){if(options.disabled||options.readonly)return;draft=input.value;dirty=true;invalid=false;display();}
+  // requestSubmit() does not blur the focused input. Commit before the
+  // form's submit listeners/default action can read the hidden form values.
+  function onFormSubmit(event:Event){
+    if(event.defaultPrevented||disposed||options.inline||options.disabled||options.readonly||!dirty||event.target!==input.form)return;
+    try{
+      if(!commit()){event.preventDefault();input.reportValidity();}
+    }catch(error){event.preventDefault();throw error;}
+  }
+  function bindSubmitRoot(){
+    const next=root.getRootNode();
+    if(next===submitRoot)return;
+    if(submitRoot&&submitRoot!==document)submitRoot.removeEventListener('submit',onFormSubmit,true);
+    submitRoot=next;
+    if(next!==document)next.addEventListener('submit',onFormSubmit,true);
+  }
+  function edit(){if(options.disabled||options.readonly)return;bindSubmitRoot();draft=input.value;dirty=true;invalid=false;display();}
   function onFocus(){editing=true;display();}
   function onBlur(){editing=false;display();}
   function onInputKey(event:KeyboardEvent){
@@ -175,9 +191,13 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
   const listeners=[ [input,'input',edit],[input,'focus',onFocus],[input,'blur',onBlur],[input,'click',clickInput],[input,'keydown',onInputKey],[root,'keydown',onEscape],[root,'focusout',focusout],[toggle,'click',activate],[clear,'click',clearValue],[trailing,'pointerdown',focusAdornment] ] as const;
   for(const [node,event,handler] of listeners)node.addEventListener(event,handler as EventListener);
   host.append(root);
+  document.addEventListener('submit',onFormSubmit,true);bindSubmitRoot();
   function destroy(){
     if(disposed)return;disposed=true;visible=false;
     observer?.disconnect();observer=undefined;
+    document.removeEventListener('submit',onFormSubmit,true);
+    if(submitRoot&&submitRoot!==document)submitRoot.removeEventListener('submit',onFormSubmit,true);
+    submitRoot=undefined;
     for(const [node,event,handler] of listeners)node.removeEventListener(event,handler as EventListener);
     try{releasePosition();hideNativePopover(popup);}finally{try{releasePanel();}finally{root.remove();}}
   }
@@ -189,7 +209,7 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
     if(disposed)return;
     const next={...options,...patch},inlineChanged=Boolean(next.inline)!==Boolean(options.inline),valueChanged=next.value!==options.value,alignChanged=next.align!==options.align;
     if(inlineChanged){if(visible)close();else releasePanel();}
-    options=next;
+    options=next;bindSubmitRoot();
     if(valueChanged){draft=options.value;dirty=false;invalid=false;}
     if(visible&&options.disabled)close();
     presentation();
