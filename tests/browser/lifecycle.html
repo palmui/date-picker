@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-palm-theme="midnight">
+<head><meta charset="utf-8"><title>Date picker lifecycle</title></head>
+<body><script type="module">
+import { mountWheelDatePicker, mountCalendarDatePicker, mountTimePicker, mountPeriodPicker, mountDatePickerField, mountCalendarDatePickerField, mountTimePickerField, mountPeriodPickerField } from '../../dist/index.js';
+import '@palmui/tokens/palm.css';
+import '@palmui/styles/index.css';
+import '@palmui/popover/dropdown-menu.css';
+import '../../styles/index.css';
+const seed=()=>new Date(2026,6,14,12,30);
+window.exercisePicker=(family,shadowMode,changes)=>{
+  const outer=document.createElement('div');document.body.append(outer);
+  const tree=shadowMode?outer.attachShadow({mode:shadowMode}):outer;
+  // Apply the same Vite-transformed CSS inside each shadow tree.
+  if(shadowMode){
+    for(const style of document.querySelectorAll('style[data-vite-dev-id]'))tree.append(style.cloneNode(true));
+  }
+  const form=document.createElement('form'),host=document.createElement('div'),keep=document.createElement('span');
+  keep.textContent='consumer-owned';host.append(keep);form.append(host);tree.append(form);
+  const onChange=()=>changes.count++;
+  const date={value:seed(),now:seed,onChange,pastYears:2,futureYears:2};
+  let binding;
+  switch(family){
+    case 'native-wheel':binding=mountWheelDatePicker(host,{...date,enableTime:true});break;
+    case 'native-calendar':binding=mountCalendarDatePicker(host,{...date,monthYearNavigation:true,months:2});break;
+    case 'native-time':binding=mountTimePicker(host,{value:'12:30',onChange});break;
+    case 'native-period':binding=mountPeriodPicker(host,{view:'wheel',value:'2026-07',onChange});break;
+    case 'wheel':binding=mountDatePickerField(host,{name:'date',value:seed(),options:{view:'wheel',pastYears:2,futureYears:2,locale:'en'},onChange});break;
+    case 'calendar-time':binding=mountDatePickerField(host,{name:'date',value:seed(),options:{view:'calendar',enableTime:true,locale:'en'},onChange});break;
+    case 'range':binding=mountDatePickerField(host,{name:'date',value:{start:seed(),end:null},options:{view:'calendar',mode:'range',months:2,confirm:true,presets:true,locale:'en',now:seed},onChange});break;
+    case 'calendar':binding=mountCalendarDatePickerField(host,{name:'date',value:seed(),options:{locale:'en',now:seed},onChange});break;
+    case 'time':binding=mountTimePickerField(host,{name:'time',value:'12:30',onChange});break;
+    case 'period':binding=mountPeriodPickerField(host,{name:'period',value:'2026-07',options:{view:'wheel'},onChange});break;
+    default:throw new Error('Unknown fixture family: '+family);
+  }
+  const widget=binding.widget??binding;
+  widget.open?.();binding.show?.();
+  const element=binding.element;
+  const calendar=element.querySelector('.sdp-calendar__caption');
+  if(family==='native-calendar')calendar?.click();
+  if(!family.startsWith('native-')){
+    if(!binding.open)throw new Error(family+' popup did not open');
+    binding.close();binding.show();
+    if(!binding.open)throw new Error(family+' popup did not reopen');
+  }
+  for(const wheel of element.querySelectorAll('.sdp-wheel'))wheel.dispatchEvent(new WheelEvent('wheel',{deltaY:48,bubbles:true,cancelable:true}));
+  if(family==='time'){
+    const input=element.querySelector('input[type=text]');input.value='12:45';input.dispatchEvent(new Event('input',{bubbles:true}));form.reset();
+  }
+  return {finish(){
+    binding.destroy();binding.destroy();
+    if(host.childElementCount!==1||host.firstElementChild!==keep)throw new Error(family+' removed consumer DOM or retained widget DOM');
+    const before=changes.count;
+    for(const button of element.querySelectorAll('button'))button.click();
+    for(const wheel of element.querySelectorAll('.sdp-wheel'))wheel.dispatchEvent(new WheelEvent('wheel',{deltaY:48,bubbles:true,cancelable:true}));
+    if(changes.count!==before)throw new Error(family+' emitted after destruction');
+    outer.remove();
+  }};
+};
+document.body.dataset.ready='true';
+</script></body></html>
