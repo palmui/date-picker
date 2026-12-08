@@ -15,3 +15,12 @@ test('headless field presentation uses canonical normalized values and shares fo
  assert.equal(period.formValue,'2026-07');assert.equal(period.disabled,true);
  assert.throws(()=>resolvePeriodPickerFieldPresentation({value:'2027-01',options:{max:'2026-12'}}),RangeError);
 });
+
+
+test('wheel fields reject unsupported disabled dates instead of ignoring them',()=>{
+ const disabledDate=()=>true;
+ assert.throws(()=>resolveDatePickerFieldPresentation({options:{view:'wheel',disabledDate}}),/disabledDate requires a calendar view/);
+ assert.throws(()=>resolveDatePickerFieldPresentation({value:new Date(2026,6,14),options:{disabledDate}}),/disabledDate requires a calendar view/);
+ assert.throws(()=>resolveDatePickerFieldPresentation({value:new Date(2026,6,14),options:{view:'calendar',disabledDate}}),RangeError);
+ assert.doesNotThrow(()=>resolveDatePickerFieldPresentation({options:{view:'wheel',disabledDate:null}}));
+});

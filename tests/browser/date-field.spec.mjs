@@ -185,3 +185,16 @@ test('native typed date-time uses the same bounded repeated-minute resolver as t
   expect(await page.evaluate(()=>({instant:window.api.date.value?.toISOString(),form:new FormData(document.querySelector('#form')).get('date')}))).toEqual({instant:'2024-11-03T06:45:00.000Z',form:'2024-11-03T01:45'});
  }finally{await context.close();}
 });
+
+
+test('wheel rejects a disabledDate update atomically without changing the form',async({page})=>{
+ await page.goto('/tests/browser/date-field.html');
+ await page.waitForFunction(()=>document.body.dataset.ready==='true');
+ const result=await page.evaluate(()=>{
+  const {date}=window.api;
+  let rejected=false;
+  try{date.update({options:{view:'wheel',disabledDate:()=>true}});}catch(error){rejected=error instanceof RangeError;}
+  return {rejected,value:new FormData(document.querySelector('#form')).get('date')};
+ });
+ expect(result).toEqual({rejected:true,value:'2026-07-14'});
+});

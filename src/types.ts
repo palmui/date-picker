@@ -17,6 +17,7 @@ interface RangeOptions {
 }
 
 export type CalendarPickerOptions = PickerOptional<Omit<CalendarDatePickerOptions, 'value' | 'onChange'>> & RangeOptions
+/** Calendar-only restrictions (including disabledDate) require the calendar view. */
 export type DateTimePickerOptions = PickerOptional<Omit<DatePickerWidgetOptions, 'value' | 'onChange' | 'timeOnly' | 'precision'>>
   & Omit<CalendarPickerOptions, 'formatValue' | 'mode' | keyof DatePickerWidgetOptions>
   & { view?: 'wheel' | 'calendar' | undefined }

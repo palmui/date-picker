@@ -178,6 +178,10 @@ function configuration(calendarOnly=false):EditableConfig<InternalOptions,Calend
  }
  return {
    normalize(value,props){
+     // A wheel does not implement an arbitrary calendar-day predicate. Reject
+     // the unsupported contract before mounting or committing any form value.
+     if(kind(props)==='wheel'&&props.options?.disabledDate!=null)
+       throw new RangeError('disabledDate requires a calendar view');
      const selection=normalizeCalendarSelection(value,mode(props));
      if(kind(props)==='calendar')return new CalendarSelectionController(definedPickerOptions(calendarSettings(props)),selection).value;
      const date=dateValue(selection);

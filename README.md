@@ -55,3 +55,5 @@ MIT — [license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md).
 External values are validated before form serialization, including while a popup is closed. Wheel date/time values follow the engine's normalization rules; unavailable calendar/period selections are rejected. Typed out-of-bounds dates are rejected rather than silently clamped.
 
 The `resolveDatePickerFieldPresentation`, `resolveCalendarDatePickerFieldPresentation`, `resolveTimePickerFieldPresentation` and `resolvePeriodPickerFieldPresentation` helpers expose the same normalized text and form presentation without mounting DOM. They are intended for server rendering and custom renderer adapters; invalid configurations are rejected by the same validation as the native fields.
+
+The `disabledDate` constraint requires `view: 'calendar'` (including calendar plus time), or a calendar range/multiple selection. Wheel-only editable fields reject this option rather than silently accepting dates the application intended to disable.
