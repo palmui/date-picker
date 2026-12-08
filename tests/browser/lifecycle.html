@@ -7,6 +7,9 @@ import '@palmui/tokens/palm.css';
 import '@palmui/styles/index.css';
 import '@palmui/popover/dropdown-menu.css';
 import '../../styles/index.css';
+class PickerLifetimeInstanceMarker {}
+class PickerLifetimeElementMarker {}
+class PickerLifetimeCallbackMarker { calls=0 }
 const seed=()=>new Date(2026,6,14,12,30);
 window.exercisePicker=(family,shadowMode,changes)=>{
   const outer=document.createElement('div');document.body.append(outer);
@@ -17,7 +20,8 @@ window.exercisePicker=(family,shadowMode,changes)=>{
   }
   const form=document.createElement('form'),host=document.createElement('div'),keep=document.createElement('span');
   keep.textContent='consumer-owned';host.append(keep);form.append(host);tree.append(form);
-  const onChange=()=>changes.count++;
+  const callbackMarker=new PickerLifetimeCallbackMarker();
+  const onChange=()=>{callbackMarker.calls++;changes.count++;};
   const date={value:seed(),now:seed,onChange,pastYears:2,futureYears:2};
   let binding;
   switch(family){
@@ -37,6 +41,8 @@ window.exercisePicker=(family,shadowMode,changes)=>{
   if(typeof widget.open==='function')widget.open();
   binding.show?.();
   const element=binding.element;
+  Object.defineProperty(binding,'__lifecycleProbe',{value:new PickerLifetimeInstanceMarker()});
+  Object.defineProperty(element,'__lifecycleProbe',{value:new PickerLifetimeElementMarker()});
   const calendar=element.querySelector('.sdp-calendar__caption');
   if(family==='native-calendar')calendar?.click();
   if(!family.startsWith('native-')){

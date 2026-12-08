@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: Shelamkoff/date-picker
-          ref: fd6e7eb3a02660e0e15831f59110f4571a8978d8
+          ref: f24ed30a8358ad3fcd1a82f21294c97f754f3ef3
           path: .dependencies/date-picker-engine
           persist-credentials: false
       - run: |

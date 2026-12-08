@@ -1,3 +1,4 @@
+import { markerNames, retentionAudit } from '../heap-retention.mjs';
 import { test, expect } from '@playwright/test';
 
 test.use({ reducedMotion:'no-preference', timezoneId:'UTC' });
@@ -120,5 +121,26 @@ test('Chromium DOM counters remain bounded after repeated native and editable li
    expect(second.documents).toBeLessThanOrEqual(baseline.documents+1);
    expect(second.nodes).toBeLessThanOrEqual(baseline.nodes+100);
    expect(second.jsEventListeners).toBeLessThanOrEqual(baseline.jsEventListeners+12);
+ }finally{await session.detach();}
+});
+
+
+test('Chromium heap snapshots release native and editable bindings, elements and callbacks',async({page,browserName})=>{
+ test.skip(browserName!=='chromium','CDP heap snapshots are available only in Chromium');
+ test.setTimeout(120_000);
+ await fixture(page);
+ const session=await page.context().newCDPSession(page);
+ try{
+   const families=['native-wheel','native-calendar','native-time','native-period','wheel','calendar-time','range','calendar','time','period'];
+   const result=await retentionAudit(page,session,families,60);
+   console.log('Palm heap retention audit:',JSON.stringify(result));
+   for(const name of markerNames){
+     expect(result.baseline.counts[name],name+' baseline').toBe(0);
+     expect(result.live.counts[name],name+' positive control').toBe(families.length);
+     for(const snapshot of [result.released,...result.batches])expect(snapshot.counts[name],name+' retained after destruction').toBe(0);
+   }
+   for(const name of Object.keys(result.baseline.counts)){
+     for(const snapshot of [result.released,...result.batches])expect(snapshot.counts[name],name+' object count grew').toBeLessThanOrEqual(result.baseline.counts[name]);
+   }
  }finally{await session.detach();}
 });
