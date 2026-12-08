@@ -61,7 +61,7 @@ function configuration():EditableConfig<NativeDatePickerFieldOptions,CalendarSel
    const current=()=>confirming(context.options())&&draft!==undefined?draft:context.value();
    function select(value:CalendarSelectionValue,reason:CalendarChangeReason){
      const props=context.options();if(locked(props)||disposed)return;
-     if(confirming(props)){draft=value;context.refresh();return;}
+     if(confirming(props)){const previous=draft;draft=value;try{context.refresh();}catch(cause){draft=previous;throw cause;}return;}
      const complete=mode(props)!=='range'||Boolean(value&&'end'in value&&value.end);
      const close=!props.options?.inline&&(reason==='clear'||(complete&&(props.options?.closeOnSelect??mode(props)!=='multiple')));
      context.publish(value,reason==='today'&&mode(props)==='single'?'now':reason,close);
@@ -184,7 +184,7 @@ function configuration():EditableConfig<NativeDatePickerFieldOptions,CalendarSel
        active.sync();
      },focus(){active?.focus();},destroy(){if(disposed)return;disposed=true;active?.destroy();active=undefined;}};
    },
-   resetDraft(){draft=undefined;}
+   resetDraft(){const previous=draft;draft=undefined;return ()=>{draft=previous;};}
  };
 }
 export function mountDatePickerField(host:HTMLElement,options:NativeDatePickerFieldOptions={}){

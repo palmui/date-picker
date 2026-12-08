@@ -31,7 +31,7 @@ export interface EditableConfig<Options,Value>{
   presentation(options:Options,value:Value):PickerFieldPresentation;
   parse(text:string,options:Options,value:Value):Value|undefined;
   panel(content:HTMLElement,context:PickerContext<Options,Value>):EditablePanel;
-  resetDraft?():void;
+  resetDraft?():void|(()=>void);
 }
 export function clonePickerValue<V extends CalendarSelectionValue|string>(value:V):V{
   if(value instanceof Date)return new Date(value) as V;
@@ -47,16 +47,55 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   let options={...initial},value=clonePickerValue(config.normalize(initial.value,options)),panel:EditablePanel|undefined,field:PickerFieldBinding|undefined,disposed=false;
   const baseline=clonePickerValue(value);
   let revision=0;
-  function refresh(){if(disposed)return;field?.update(config.presentation(options,value));panel?.sync();}
+  let presentation=config.presentation(options,value);
+  function refresh(){
+    if(disposed)return;
+    const token=revision,next=config.presentation(options,value);
+    if(disposed||token!==revision)return;
+    panel?.sync();
+    if(disposed||token!==revision)return;
+    field?.update(next);
+    if(!disposed&&token===revision)presentation=next;
+  }
+  // Stage validation/formatting before mutating state. Sync existing widgets
+  // before serializing new form values; roll back both on a failed render.
+  function apply(nextOptions:Options,nextValue:Value):number|undefined{
+    const beforeRevision=revision,nextPresentation=config.presentation(nextOptions,nextValue);
+    if(disposed||revision!==beforeRevision)return;
+    const previousOptions=options,previousValue=value,previousPresentation=presentation;
+    const token=++revision;
+    const restoreDraft=config.resetDraft?.();
+    options=nextOptions;value=nextValue;
+    let fieldAttempted=false;
+    try{
+      panel?.sync();
+      if(disposed||revision!==token)return;
+      fieldAttempted=true;field?.update(nextPresentation);
+      if(disposed||revision!==token)return;
+      presentation=nextPresentation;
+      return token;
+    }catch(cause){
+      if(!disposed&&revision===token){
+        revision++;options=previousOptions;value=previousValue;presentation=previousPresentation;restoreDraft?.();
+        try{
+          if(fieldAttempted)field?.update(previousPresentation);
+          panel?.sync();
+        }catch(rollback){
+          // Do not conceal a failed recovery or silently accept partial state.
+          throw new AggregateError([cause,rollback],'Picker update and rollback failed');
+        }
+      }
+      throw cause;
+    }
+  }
   function publish(next:Value,reason:NativePickerChangeReason,close=false){
     if(disposed)return;
     const previousRevision=revision;
     const normalized=clonePickerValue(config.normalize(next,options));
     if(disposed||previousRevision!==revision)return;
     const changed=pickerSelectionKey(value)!==pickerSelectionKey(normalized);
-    const token=++revision;
-    value=normalized;config.resetDraft?.();refresh();
-    if(disposed||token!==revision)return;
+    const token=apply(options,normalized);
+    if(token===undefined||disposed||token!==revision)return;
     field?.reset();
     if(disposed||token!==revision)return;
     if(changed)options.onChange?.(clonePickerValue(value),reason);
@@ -64,7 +103,7 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   }
   const context:PickerContext<Options,Value>={options:()=>options,value:()=>clonePickerValue(value),publish,refresh,close:()=>field?.close(true)};
   field=mountPickerField(host,{
-    ...config.presentation(options,value),
+    ...presentation,
     submit(text){const next=config.parse(text,options,value);if(next===undefined)return false;publish(next,text?'input':'clear');return true;},
     mountPanel(content){const mounted=config.panel(content,context);panel=mounted;try{mounted.sync();}catch(cause){panel=undefined;mounted.destroy();throw cause;}return {focus:()=>mounted.focus(),destroy(){if(panel===mounted)panel=undefined;mounted.destroy();}};},
     onOpenChange(){config.resetDraft?.();}
@@ -81,11 +120,18 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   };
   const resetForm=()=>{
     if(disposed)return;
-    const next=clonePickerValue(config.normalize(clonePickerValue(baseline),options));
+    const beforeRevision=revision;
+    let next:Value;
+    try{next=clonePickerValue(config.normalize(clonePickerValue(baseline),options));}
+    catch(cause){
+      if(!(cause instanceof RangeError))throw cause;
+      // The original value may no longer fit the current mode or bounds.
+      next=clonePickerValue(config.normalize(undefined,options));
+    }
+    if(disposed||revision!==beforeRevision)return;
     const changed=pickerSelectionKey(value)!==pickerSelectionKey(next);
-    const token=++revision;
-    value=next;config.resetDraft?.();refresh();
-    if(disposed||token!==revision)return;
+    const token=apply(options,next);
+    if(token===undefined||disposed||token!==revision)return;
     control.reset();control.close();
     if(!disposed&&token===revision&&changed)options.onChange?.(clonePickerValue(value),'reset');
   };
@@ -93,8 +139,8 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   try{releaseReset=listenFormReset(control.element,resetForm,resolveOwner);}catch(error){control.destroy();throw error;}
   return {element:control.element,get value(){return clonePickerValue(value);},get open(){return control.open;},show:()=>control.show(),close:()=>control.close(),focus:()=>control.focus(),update(patch){
     if(disposed)return;
-    const next={...options,...patch};
+    const beforeRevision=revision,next={...options,...patch};
     const normalized=clonePickerValue(config.normalize('value'in patch?patch.value:value,next));
-    revision++;options=next;value=normalized;config.resetDraft?.();refresh();
+    if(!disposed&&revision===beforeRevision)apply(next,normalized);
   },destroy(){if(disposed)return;disposed=true;revision++;try{releaseReset();}finally{try{control.destroy();}finally{panel=undefined;}}}};
 }

@@ -5,7 +5,7 @@ import type { PickerFieldPanel } from './field.js';
 export interface PickerWidget<Value,Settings extends object> {
   readonly value:Value;
   setValue(value:Value):void;
-  update(options:DefinedPickerOptions<Settings>):void;
+  update(options:DefinedPickerOptions<Settings>&{value?:Value}):void;
   focus():void;
   destroy():void;
 }
@@ -30,8 +30,8 @@ export function createWidgetSlot<Value extends CalendarSelectionValue|string,Set
           const currentRevision=++revision;
           widget=create(host,{...next,value,onChange(selected,reason){if(!disposed&&!syncing&&currentRevision===revision)change(selected,reason);}});
         }else{
-          if(changed)widget.update(next);
-          if(pickerSelectionKey(widget.value)!==pickerSelectionKey(value))widget.setValue(value);
+          if(changed)widget.update({...next,value});
+          else if(pickerSelectionKey(widget.value)!==pickerSelectionKey(value))widget.setValue(value);
         }
         previous={...settings};
       }finally{syncing=false;}

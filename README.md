@@ -44,7 +44,7 @@ The native `mountWheelDatePicker`, `mountCalendarDatePicker`, `mountTimePicker` 
 
 `mountDatePickerField` uses the same editable shell for wheel dates, calendar selection (single, multiple, range), calendar plus time, two-month ranges, localized presets and explicit confirmation. The range draft is not serialized to the form until Apply; Escape and Cancel discard it. Existing low-level engine mounts remain compatible.
 
-Native editable fields restore their initial value on form reset, discard pending edits and range drafts, and emit `onChange(value, 'reset')` only when the committed value changes. The reset listener follows the current form owner and is removed on destroy.
+Native editable fields restore their initial value on form reset, discard pending edits and range drafts, and emit `onChange(value, 'reset')` only when the committed value changes. The reset listener follows the current form owner and is removed on destroy. If the original calendar or period value no longer satisfies the active constraints, reset restores the empty selection.
 
 ## Component guides
 

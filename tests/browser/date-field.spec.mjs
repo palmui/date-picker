@@ -50,3 +50,30 @@ test('typed wheel dates cannot silently clamp outside the configured bounds',asy
  await expect(input).toHaveAttribute('aria-invalid','true');
  expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('date'))).toBe('2026-07-14');
 });
+
+test('a failed formatter update keeps the committed date and native form unchanged',async({page})=>{
+ const input=page.getByRole('combobox',{name:'Date'});
+ const result=await page.evaluate(()=>{
+   const {date,now}=window.api;let rejected=false;
+   try{date.update({value:new Date(2026,6,21),options:{view:'wheel',now,formatValue(){throw Error('format failure');}}});}
+   catch(error){rejected=error.message==='format failure';}
+   return {rejected,value:date.value.getDate(),form:new FormData(document.querySelector('#form')).get('date')};
+ });
+ expect(result).toEqual({rejected:true,value:14,form:'2026-07-14'});
+ await expect(input).toHaveValue('2026-07-14');
+});
+test('a failing open wheel update rolls back the field, model and form',async({page})=>{
+ const input=page.getByRole('combobox',{name:'Date'});
+ await input.press('ArrowDown');await expect(page.getByRole('dialog',{name:'Date picker'})).toBeVisible();
+ const result=await page.evaluate(()=>{
+   const {date,now}=window.api;let rejected=false;
+   try{date.update({value:new Date(2026,6,21),options:{view:'wheel',now,formatMonth(){throw Error('month failure');}}});}
+   catch(error){rejected=error.message==='month failure';}
+   return {rejected,value:date.value.getDate(),form:new FormData(document.querySelector('#form')).get('date'),open:date.open};
+ });
+ expect(result).toEqual({rejected:true,value:14,form:'2026-07-14',open:true});
+ await expect(input).toHaveValue('2026-07-14');
+ await page.keyboard.press('Escape');
+ await input.fill('2026-07-22');await input.press('Enter');
+ expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('date'))).toBe('2026-07-22');
+});
