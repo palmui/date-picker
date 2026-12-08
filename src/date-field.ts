@@ -264,7 +264,11 @@ export function mountCalendarDatePickerField(host:HTMLElement,initial:NativeCale
    update(patch){
      if(disposed)return;
      const token=++revision,next=snapshotPickerProps({...options,...patch});
-     binding.update(adaptCalendarField(next));
+     const forwarded=adaptCalendarField(next);
+     // The mounted field owns the current selection. The facade's saved
+     // configuration may still contain the initial value after user input.
+     if(!Object.hasOwn(patch,'value'))delete forwarded.value;
+     binding.update(forwarded);
      if(!disposed&&token===revision)options=next;
    },
    destroy(){if(disposed)return;disposed=true;revision++;binding.destroy();}
