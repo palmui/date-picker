@@ -16,6 +16,7 @@ const russian=(locale?:string)=>/^ru(?:-|$)/i.test(locale??'');
 const mode=(props:NativeDatePickerFieldOptions)=>props.options?.mode??'single';
 function kind(props:NativeDatePickerFieldOptions){
   const o=props.options??{};
+  if(o.view!==undefined&&o.view!=='wheel'&&o.view!=='calendar')throw new RangeError('Unknown date picker view');
   return mode(props)!=='single'||(o.view==='calendar'&&!o.enableTime)?'calendar':o.view==='calendar'?'calendar-time':'wheel';
 }
 const locked=(props:NativeDatePickerFieldOptions)=>Boolean(props.options?.disabled||props.options?.readOnly);
@@ -219,6 +220,13 @@ function configuration(calendarOnly=false):EditableConfig<InternalOptions,Calend
  }
  return {
    normalize(value,props){
+     const settings=props.options??{};
+     // Headless presentation and a closed field must validate the same
+     // callback/locale contract as their eventual engine widgets.
+     new Intl.DateTimeFormat(settings.locale??'en-US');
+     for(const [name,callback] of [['formatValue',settings.formatValue],['formatMonth',settings.formatMonth],['formatValue',props.calendarFormatValue]] as const){
+       if(callback!=null&&typeof callback!=='function')throw new TypeError(name+' must be a function or null');
+     }
      // A wheel does not implement an arbitrary calendar-day predicate. Reject
      // the unsupported contract before mounting or committing any form value.
      if(kind(props)==='wheel'&&props.options?.disabledDate!=null)

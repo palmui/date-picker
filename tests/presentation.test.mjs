@@ -41,3 +41,21 @@ test('range fields pass explicit validation budgets to the upstream calendar',()
  assert.throws(()=>resolveDatePickerFieldPresentation(props),RangeError);
  assert.equal(resolveDatePickerFieldPresentation({...props,options:{...props.options,rangeValidationBudget:null}}).formValue,'2026-07-01/2026-07-11');
 });
+
+
+test('closed and headless picker fields reject invalid runtime options eagerly',()=>{
+ const invalidDates=[
+  {options:{view:'unknown'}},
+  {format:'iso',options:{locale:'en_US'}},
+  {options:{formatValue:true}},
+  {options:{formatMonth:true}},
+  {onChange:true},
+ ];
+ for(const props of invalidDates)assert.throws(()=>resolveDatePickerFieldPresentation(props));
+ for(const props of [{options:{locale:'en_US'}},{options:{formatValue:true}},{options:{now:true}},{onChange:true}]){
+  assert.throws(()=>resolveTimePickerFieldPresentation(props));
+ }
+ assert.throws(()=>resolveCalendarDatePickerFieldPresentation({options:{formatValue:true}}),TypeError);
+ assert.doesNotThrow(()=>resolveDatePickerFieldPresentation({value:null,options:{view:'wheel',formatValue:null}}));
+ assert.doesNotThrow(()=>resolveTimePickerFieldPresentation({options:{formatValue:null,now:null}}));
+});

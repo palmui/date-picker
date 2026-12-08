@@ -405,3 +405,21 @@ test('flushFormReset synchronizes direct FormData without touching unrelated fie
   reset:{value:'09:30',day:14,time:['unrelated','09:30'],date:'2026-07-14'},
   changes:[['09:30','reset']],final:{value:'09:30',day:14,time:['unrelated','09:30'],date:'2026-07-14'}});
 });
+
+
+test('invalid closed field options fail atomically before opening the panel',async({page})=>{
+ const result=await page.evaluate(()=>{
+  const {date}=window.api;
+  const rejected=[];
+  for(const patch of [
+   {options:{view:'unknown'}},
+   {format:'iso',options:{locale:'en_US'}},
+   {options:{formatValue:true}},
+   {onChange:true},
+  ]){
+   try{date.update(patch);rejected.push(false);}catch{rejected.push(true);}
+  }
+  return {rejected,value:date.value.getDate(),form:new FormData(document.querySelector('#form')).get('date'),open:date.open};
+ });
+ expect(result).toEqual({rejected:[true,true,true,true],value:14,form:'2026-07-14',open:false});
+});

@@ -37,6 +37,9 @@ export interface EditableConfig<Options,Value>{
   panel(content:HTMLElement,context:PickerContext<Options,Value>):EditablePanel;
   resetDraft?():void|(()=>void);
 }
+function validateChangeCallback<Value>(options:NativePickerValueOptions<Value>):void{
+  if(options.onChange!=null&&typeof options.onChange!=='function')throw new TypeError('onChange must be a function');
+}
 export function clonePickerValue<V extends CalendarSelectionValue|string>(value:V):V{
   if(isDateObject(value))return new Date(Date.prototype.getTime.call(value)) as V;
   if(value&&typeof value==='object'){
@@ -50,6 +53,7 @@ export function resolveEditablePresentation<Value extends CalendarSelectionValue
   initial:Options,config:EditableConfig<Options,Value>,
 ):PickerFieldPresentation{
   const options=snapshotPickerProps(initial);
+  validateChangeCallback(options);
   const value=clonePickerValue(config.normalize(options.value,options));
   return config.presentation(options,value);
 }
@@ -57,7 +61,9 @@ export function resolveEditablePresentation<Value extends CalendarSelectionValue
 export function mountEditablePicker<Value extends CalendarSelectionValue|string,Options extends NativePickerValueOptions<Value>>(
   host:HTMLElement,initial:Options,config:EditableConfig<Options,Value>,
 ):EditablePickerBinding<Options,Value>{
-  let options=snapshotPickerProps(initial),value=clonePickerValue(config.normalize(initial.value,options)),panel:EditablePanel|undefined,field:PickerFieldBinding|undefined,disposed=false;
+  let options=snapshotPickerProps(initial);
+  validateChangeCallback(options);
+  let value=clonePickerValue(config.normalize(options.value,options)),panel:EditablePanel|undefined,field:PickerFieldBinding|undefined,disposed=false;
   const baseline=clonePickerValue(value);
   let revision=0,resetEpoch=0;
   const resetTasks=new Map<ReturnType<typeof setTimeout>,{event:Event;settle:()=>void}>();
@@ -214,6 +220,7 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
     if(disposed)return;
     refreshFormOwner();
     const beforeRevision=revision,next=snapshotPickerProps({...options,...patch});
+    validateChangeCallback(next);
     const normalized=clonePickerValue(config.normalize('value'in patch?patch.value:value,next));
     if(!disposed&&revision===beforeRevision)apply(next,normalized);
   },destroy(){if(disposed)return;disposed=true;revision++;

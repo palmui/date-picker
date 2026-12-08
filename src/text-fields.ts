@@ -14,6 +14,9 @@ function timeSettings(props:NativeTimePickerFieldOptions):TimePickerOptions{
 const timeConfig:EditableConfig<NativeTimePickerFieldOptions,string|null>={
  normalize(value,props){
    const settings=definedPickerOptions(timeSettings(props));
+   new Intl.DateTimeFormat(settings.locale??'en-US');
+   if(settings.formatValue!=null&&typeof settings.formatValue!=='function')throw new TypeError('formatValue must be a function or null');
+   if(settings.now!=null&&typeof settings.now!=='function')throw new TypeError('now must be a function or null');
    if(value==null||value===''){normalizeTimeValue('00:00',settings);return null;}
    return normalizeTimeValue(value,settings);
  },
