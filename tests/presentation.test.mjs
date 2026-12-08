@@ -33,3 +33,11 @@ test('empty periods validate configuration before a panel exists',()=>{
  assert.throws(()=>resolvePeriodPickerFieldPresentation({options:{onSelect:true}}),TypeError);
  assert.doesNotThrow(()=>resolvePeriodPickerFieldPresentation({value:null,options:{precision:'year',locale:'en-US',view:'wheel'}}));
 });
+
+
+test('range fields pass explicit validation budgets to the upstream calendar',()=>{
+ const value={start:new Date(2026,6,1),end:new Date(2026,6,11)};
+ const props={value,options:{mode:'range',view:'calendar',rangeValidationBudget:10}};
+ assert.throws(()=>resolveDatePickerFieldPresentation(props),RangeError);
+ assert.equal(resolveDatePickerFieldPresentation({...props,options:{...props.options,rangeValidationBudget:null}}).formValue,'2026-07-01/2026-07-11');
+});
