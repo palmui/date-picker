@@ -47,3 +47,19 @@ test('committing the same valid value does not emit a duplicate change',async({p
  await input.fill('09:30');await input.press('Enter');
  expect(await page.evaluate(()=>window.api.events)).toEqual([]);
 });
+
+
+test('closed period fields reject invalid empty configuration without mutating state',async({page})=>{
+ await page.goto('/tests/browser/text-fields.html');
+ await page.waitForFunction(()=>document.body.dataset.ready==='true');
+ const result=await page.evaluate(()=>{
+  const {period}=window.api;
+  period.update({value:null});
+  const errors=[];
+  for(const options of [{precision:'day'},{locale:'en_US'},{view:'invalid'}]){
+   try{period.update({options});errors.push(false);}catch(error){errors.push(error instanceof RangeError);}
+  }
+  return {errors,value:period.value,form:new FormData(document.querySelector('#form')).get('period')};
+ });
+ expect(result).toEqual({errors:[true,true,true],value:null,form:''});
+});

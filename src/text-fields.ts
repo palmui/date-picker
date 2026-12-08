@@ -40,6 +40,11 @@ const timeConfig:EditableConfig<NativeTimePickerFieldOptions,string|null>={
 };
 function periodSettings(props:NativePeriodPickerFieldOptions):PeriodPickerOptions{
  const o=props.options??{},precision=o.precision??'month';
+ if(precision!=='month'&&precision!=='year')throw new RangeError('Unknown period precision');
+ if(o.view!==undefined&&o.view!=='calendar'&&o.view!=='wheel')throw new RangeError('Unknown period view');
+ // Validate independently of whether a widget is mounted or a value exists.
+ new Intl.Locale(o.locale??'en-US');
+ if(o.onSelect!=null&&typeof o.onSelect!=='function')throw new TypeError('onSelect must be a function');
  return {...(russian(o.locale)?{pickerLabel:precision==='month'?'Выбор месяца':'Выбор года',previousLabel:'Предыдущие годы',nextLabel:'Следующие годы',previousYearLabel:'Предыдущий год',nextYearLabel:'Следующий год',clearLabel:'Очистить период'}:{}),...o,precision,inline:true,clearable:Boolean(o.inline&&o.clearable)};
 }
 const periodConfig:EditableConfig<NativePeriodPickerFieldOptions,string|null>={

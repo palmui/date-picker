@@ -24,3 +24,12 @@ test('wheel fields reject unsupported disabled dates instead of ignoring them',(
  assert.throws(()=>resolveDatePickerFieldPresentation({value:new Date(2026,6,14),options:{view:'calendar',disabledDate}}),RangeError);
  assert.doesNotThrow(()=>resolveDatePickerFieldPresentation({options:{view:'wheel',disabledDate:null}}));
 });
+
+
+test('empty periods validate configuration before a panel exists',()=>{
+ for(const options of [{precision:'day'},{view:'unknown'},{locale:'en_US'},{min:'invalid'},{min:'2026-02',max:'2026-01'}]){
+  assert.throws(()=>resolvePeriodPickerFieldPresentation({value:null,options}),RangeError);
+ }
+ assert.throws(()=>resolvePeriodPickerFieldPresentation({options:{onSelect:true}}),TypeError);
+ assert.doesNotThrow(()=>resolvePeriodPickerFieldPresentation({value:null,options:{precision:'year',locale:'en-US',view:'wheel'}}));
+});
