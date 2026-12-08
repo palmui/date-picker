@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {resolveDatePickerFieldPresentation,resolveCalendarDatePickerFieldPresentation,resolveTimePickerFieldPresentation,resolvePeriodPickerFieldPresentation} from '../dist/index.js';
+
+test('headless field presentation uses canonical normalized values and shares form serialization',()=>{
+ const time=resolveTimePickerFieldPresentation({name:'time',value:'09:31',options:{minuteStep:15,formatValue:value=>'At '+value}});
+ assert.equal(time.value,'09:30');assert.equal(time.formValue,'09:30');assert.equal(time.displayValue,'At 09:30');
+ const date=resolveDatePickerFieldPresentation({value:new Date(2026,6,1),format:'dmy',options:{minDate:new Date(2026,6,14)}});
+ assert.equal(date.value,'14.07.2026');assert.equal(date.formValue,'2026-07-14');
+ const range=resolveCalendarDatePickerFieldPresentation({value:{start:new Date(2026,6,8),end:new Date(2026,6,14)},format:'iso',id:'custom',options:{mode:'range',formatValue:()=> 'One week'}});
+ assert.equal(range.formValue,'2026-07-08/2026-07-14');assert.equal(range.displayValue,'One week');assert.equal(range.id,'custom');
+ const multiple=resolveCalendarDatePickerFieldPresentation({value:[new Date(2026,6,8),new Date(2026,6,14)],options:{mode:'multiple'}});
+ assert.deepEqual(multiple.formValue,['2026-07-08','2026-07-14']);
+ const period=resolvePeriodPickerFieldPresentation({value:'7/2026',options:{precision:'month',disabled:true}});
+ assert.equal(period.formValue,'2026-07');assert.equal(period.disabled,true);
+ assert.throws(()=>resolvePeriodPickerFieldPresentation({value:'2027-01',options:{max:'2026-12'}}),RangeError);
+});

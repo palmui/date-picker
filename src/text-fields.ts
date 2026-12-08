@@ -1,7 +1,7 @@
 import { TimePicker, normalizeTimeValue, createPeriodPicker, parsePeriodValue, type DatePickerChangeReason } from '@shelamkoff/date-picker';
 import { definedPickerOptions } from './model.js';
 import { createWidgetSlot } from './widget-slot.js';
-import { mountEditablePicker, type NativePickerValueOptions, type EditableConfig } from './editable.js';
+import { mountEditablePicker, resolveEditablePresentation, type NativePickerValueOptions, type EditableConfig } from './editable.js';
 import type { TimePickerProps, TimePickerOptions, PeriodPickerProps, PeriodPickerOptions } from './types.js';
 
 export interface NativeTimePickerFieldOptions extends TimePickerProps,NativePickerValueOptions<string|null>{}
@@ -78,4 +78,12 @@ export function mountTimePickerField(host:HTMLElement,options:NativeTimePickerFi
 }
 export function mountPeriodPickerField(host:HTMLElement,options:NativePeriodPickerFieldOptions={}){
  return mountEditablePicker(host,options,periodConfig);
+}
+
+/** Resolve normalized field presentation without creating DOM. */
+export function resolveTimePickerFieldPresentation(options:NativeTimePickerFieldOptions={}){
+ return resolveEditablePresentation(options,timeConfig);
+}
+export function resolvePeriodPickerFieldPresentation(options:NativePeriodPickerFieldOptions={}){
+ return resolveEditablePresentation(options,periodConfig);
 }

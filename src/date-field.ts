@@ -5,7 +5,7 @@ import { defaultDateRangePresets } from './range-presets.js';
 import { isDateObject, snapshotPickerProps } from './snapshot.js';
 import { pickerIcon } from './icons.js';
 import { createWidgetSlot } from './widget-slot.js';
-import { mountEditablePicker, clonePickerValue, type EditablePickerBinding, type NativePickerValueOptions, type EditableConfig, type EditablePanel, type PickerContext } from './editable.js';
+import { mountEditablePicker, resolveEditablePresentation, clonePickerValue, type EditablePickerBinding, type NativePickerValueOptions, type EditableConfig, type EditablePanel, type PickerContext } from './editable.js';
 import type { DatePickerProps, CalendarDatePickerProps, CalendarPickerOptions, DateTimePickerOptions, PickerOptional, DateRangePreset } from './types.js';
 
 export interface NativeDatePickerFieldOptions extends DatePickerProps<CalendarSelectionMode>,NativePickerValueOptions<CalendarSelectionValue>{}
@@ -236,16 +236,27 @@ export function mountDatePickerField(host:HTMLElement,options:NativeDatePickerFi
  return mountEditablePicker<CalendarSelectionValue,NativeDatePickerFieldOptions>(host,options,configuration());
 }
 
-/** Calendar-specific field contract with the shared native implementation. */
-export function mountCalendarDatePickerField(host:HTMLElement,initial:NativeCalendarDatePickerFieldOptions={}):EditablePickerBinding<NativeCalendarDatePickerFieldOptions,CalendarSelectionValue>{
- function adapt(props:NativeCalendarDatePickerFieldOptions):InternalOptions{
+/** Resolve the same validated display and form values used by the mounted field. */
+export function resolveDatePickerFieldPresentation(options:NativeDatePickerFieldOptions={}){
+ return resolveEditablePresentation<CalendarSelectionValue,NativeDatePickerFieldOptions>(options,configuration());
+}
+
+function adaptCalendarField(props:NativeCalendarDatePickerFieldOptions):InternalOptions{
    const {options,id,ariaLabel,ariaLabelledby,describedBy,invalid,align,...field}=props;
    const {formatValue,...settings}=options??{};
    return {...field,calendarFormatValue:formatValue,
      options:{...settings,view:'calendar',enableTime:false,triggerId:id,ariaLabel,ariaLabelledby,ariaDescribedby:describedBy,invalid,popoverAlign:align}};
  }
+
+export function resolveCalendarDatePickerFieldPresentation(options:NativeCalendarDatePickerFieldOptions={}){
+ return resolveEditablePresentation(adaptCalendarField(snapshotPickerProps(options)),configuration(true));
+}
+
+/** Calendar-specific field contract with the shared native implementation. */
+export function mountCalendarDatePickerField(host:HTMLElement,initial:NativeCalendarDatePickerFieldOptions={}):EditablePickerBinding<NativeCalendarDatePickerFieldOptions,CalendarSelectionValue>{
+
  let options=snapshotPickerProps(initial);
- const binding=mountEditablePicker(host,adapt(options),configuration(true));
+ const binding=mountEditablePicker(host,adaptCalendarField(options),configuration(true));
  let revision=0,disposed=false;
  return {
    element:binding.element,get value(){return binding.value;},get open(){return binding.open;},
@@ -253,7 +264,7 @@ export function mountCalendarDatePickerField(host:HTMLElement,initial:NativeCale
    update(patch){
      if(disposed)return;
      const token=++revision,next=snapshotPickerProps({...options,...patch});
-     binding.update(adapt(next));
+     binding.update(adaptCalendarField(next));
      if(!disposed&&token===revision)options=next;
    },
    destroy(){if(disposed)return;disposed=true;revision++;binding.destroy();}

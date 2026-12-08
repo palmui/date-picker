@@ -42,6 +42,15 @@ export function clonePickerValue<V extends CalendarSelectionValue|string>(value:
   }
   return value;
 }
+/** Shared DOM-free normalization and presentation for server renderers. */
+export function resolveEditablePresentation<Value extends CalendarSelectionValue|string,Options extends NativePickerValueOptions<Value>>(
+  initial:Options,config:EditableConfig<Options,Value>,
+):PickerFieldPresentation{
+  const options=snapshotPickerProps(initial);
+  const value=clonePickerValue(config.normalize(options.value,options));
+  return config.presentation(options,value);
+}
+
 export function mountEditablePicker<Value extends CalendarSelectionValue|string,Options extends NativePickerValueOptions<Value>>(
   host:HTMLElement,initial:Options,config:EditableConfig<Options,Value>,
 ):EditablePickerBinding<Options,Value>{
