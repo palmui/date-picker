@@ -219,6 +219,9 @@ test('calendar-time exposes a neighboring civil day briefly available before a m
   const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
   await page.evaluate(()=>window.api.date.update({value:new Date('2009-11-01T02:00:00Z'),options:{view:'calendar',enableTime:true,locale:'en',inline:true,minDate:new Date('2009-11-01T02:00:00Z'),maxDate:new Date('2009-11-01T03:00:00Z')}}));
   const calendar=page.locator('.palm-ui-date-picker__calendar-time');
+  // en uses a Sunday-first week, so November 1 is not an October grid cell.
+  const next=calendar.getByRole('button',{name:'Next month',exact:true});
+  await expect(next).toBeEnabled();await next.click();
   await expect(calendar.getByRole('button',{name:/November 1, 2009/})).toBeEnabled();
   await calendar.getByRole('button',{name:/November 1, 2009/}).click();
   expect(await page.evaluate(()=>window.api.date.value.toISOString())).toBe('2009-11-01T02:30:00.000Z');
