@@ -34,7 +34,8 @@ window.exercisePicker=(family,shadowMode,changes)=>{
     default:throw new Error('Unknown fixture family: '+family);
   }
   const widget=binding.widget??binding;
-  widget.open?.();binding.show?.();
+  if(typeof widget.open==='function')widget.open();
+  binding.show?.();
   const element=binding.element;
   const calendar=element.querySelector('.sdp-calendar__caption');
   if(family==='native-calendar')calendar?.click();
