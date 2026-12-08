@@ -29,7 +29,7 @@ The civil subpath needs no widget engine. A civil date is not a UTC timestamp.
 
 - `parseCivilDate(value)` returns a local Date or undefined for invalid/unrepresentable dates.
 - `formatCivilDate(date)` returns YYYY-MM-DD and throws RangeError for invalid dates or years outside 0000–9999.
-- `shiftCivilDate(date, days)` returns a new Date; invalid or out-of-range shifts throw RangeError.
+- `shiftCivilDate(date, days)` returns a new Date; invalid or out-of-range shifts, including a nominal target day skipped by the local timezone, throw RangeError.
 - `normalizeWeekStart(value = 1)` returns an integer weekday 0–6, defaulting to Monday (1) for invalid input.
 - `startOfCivilWeek(date, weekStartsOn = 1)` returns the start of the corresponding civil week.
 - `pickerSelectionKey`, `normalizeCalendarSelection`, `calendarFormValue`, `inclusiveRangeDays` and range-preset helpers support single, multiple and range values. `definedPickerOptions` omits undefined keys.
