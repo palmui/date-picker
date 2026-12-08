@@ -4,7 +4,7 @@ Civil-date utilities and native wheel, calendar, time, period and editable date 
 
 ## Setup
 
-Source-package documentation for 0.1.0; registry availability is not assumed. Obtain compatible source-built archives of core, tokens, styles, popover, the upstream engine and date-picker; the [CI workflow](.github/workflows/ci.yml) records the pinned dependency set and packaging order. Install the matching archives in the consumer application.
+Source-package documentation for 0.1.0; registry availability is not assumed. Obtain compatible source-built archives of core, tokens, styles, popover, the upstream engine and date-picker; the [CI workflow](.github/workflows/ci.yml) records the pinned dependency set and packaging order. Install the matching archives in the consumer application. A successful main-branch CI run preserves the exact tested archive set with source revisions and SHA-256/SHA-512 checksums in its `palm-date-picker-verified-*` artifact. Its `registry-audit.json` separately reports whether matching archives are available in npm; offline verification does not imply publication.
 
 The DOM widgets require `@shelamkoff/date-picker` ^0.2.0. Build its archive from the [canonical upstream repository](https://github.com/Shelamkoff/date-picker); no modified engine archive is needed. Load `@palmui/popover/dropdown-menu.css` for editable popovers.
 

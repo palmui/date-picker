@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -47,7 +48,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: Shelamkoff/date-picker
-          ref: d1c6d50c19d5b3925e061465161c5fcc9de3288b
+          ref: 96a56259e1fb91c1c69c913c2ef36fdb3c817c8c
           path: .dependencies/date-picker-engine
           persist-credentials: false
       - run: |
@@ -61,12 +62,44 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:browser
       - name: Verify the packed package in an isolated consumer
+        env:
+          RELEASE_PACKAGE_DIR: ${{ matrix.browser == 'chromium' && format('{0}/palm-date-picker-release', runner.temp) || '' }}
+        run: node tests/verify-package.mjs
+      - name: Preserve the tested candidate and exact dependency archives
+        if: matrix.browser == 'chromium'
+        uses: actions/upload-artifact@v4
+        with:
+          name: palm-date-picker-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/palm-date-picker-release
+          if-no-files-found: error
+          retention-days: 3
+  release-package:
+    name: Prepare verified npm archive set
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: palm-date-picker-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/verified
+      - name: Verify the tested archive checksums and revision
+        working-directory: ${{ runner.temp }}/verified
         run: |
-          npm pack --pack-destination "$RUNNER_TEMP"
-          mkdir "$RUNNER_TEMP/date-picker-consumer"
-          cp tests/consumer-smoke.mjs tests/consumer-types.mts "$RUNNER_TEMP/date-picker-consumer/"
-          cd "$RUNNER_TEMP/date-picker-consumer"
-          npm init -y >/dev/null
-          npm install --ignore-scripts --no-audit --no-fund --save-exact "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" "$RUNNER_TEMP/palmui-styles-0.1.0.tgz" "$RUNNER_TEMP/palmui-core-0.1.0.tgz" "$RUNNER_TEMP/palmui-popover-0.1.0.tgz" "$RUNNER_TEMP/shelamkoff-date-picker-0.2.0.tgz" "$RUNNER_TEMP/palmui-date-picker-0.1.0.tgz"
-          node consumer-smoke.mjs
-          node "$GITHUB_WORKSPACE/node_modules/typescript/bin/tsc" --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext consumer-types.mts
+          sha256sum --check SHA256SUMS
+          node -e "require('node:assert/strict').equal(require('./release.json').revision, process.env.GITHUB_SHA)"
+      - name: Report registry availability without publishing
+        run: node tests/registry-report.mjs "$RUNNER_TEMP/verified"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: palm-date-picker-verified-${{ github.sha }}
+          path: ${{ runner.temp }}/verified
+          if-no-files-found: error
+          retention-days: 30
