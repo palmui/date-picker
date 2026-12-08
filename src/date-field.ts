@@ -305,7 +305,7 @@ export function mountCalendarDatePickerField(host:HTMLElement,initial:NativeCale
  let revision=0,disposed=false;
  return {
    element:binding.element,get value(){return binding.value;},get open(){return binding.open;},
-   show:binding.show,close:binding.close,focus:binding.focus,
+   show:binding.show,close:binding.close,focus:binding.focus,refreshFormOwner:binding.refreshFormOwner,
    update(patch){
      if(disposed)return;
      const token=++revision,next=snapshotPickerProps({...options,...patch});

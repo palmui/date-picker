@@ -39,6 +39,7 @@ export interface PickerFieldBinding {
   close(restoreFocus?:boolean):void;
   focus():void;
   reset():void;
+  refreshFormOwner():void;
   destroy():void;
 }
 let sequence=0;
@@ -122,7 +123,7 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
   }
   function releasePosition(){positioner?.destroy();positioner=undefined;removeOutside?.();removeOutside=undefined;}
   function reset(){draft=options.value;dirty=false;invalid=false;display();}
-  function focus(){if(disposed)return;if(options.inline)panel?.focus();else if(input.isConnected)input.focus({preventScroll:true});}
+  function focus(){if(disposed)return;bindSubmitRoot();if(options.inline)panel?.focus();else if(input.isConnected)input.focus({preventScroll:true});}
   function commit(){
     if(!dirty||options.disabled||options.readonly||disposed||committing)return !invalid;
     committing=true;
@@ -151,6 +152,7 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
     if(focusPicker)panel?.focus();
   }
   function show(focusPicker=false){
+    bindSubmitRoot();
     if(disposed||options.inline||options.disabled||!root.isConnected)return;
     if(visible){if(focusPicker)panel?.focus();return;}
     visible=true;syncOpen();
@@ -165,6 +167,7 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
     }catch(error){event.preventDefault();throw error;}
   }
   function bindSubmitRoot(){
+    if(disposed)return;
     const next=root.getRootNode();
     if(next===submitRoot)return;
     if(submitRoot&&submitRoot!==document)submitRoot.removeEventListener('submit',onFormSubmit,true);
@@ -172,7 +175,7 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
     if(next!==document)next.addEventListener('submit',onFormSubmit,true);
   }
   function edit(){if(options.disabled||options.readonly)return;bindSubmitRoot();draft=input.value;dirty=true;invalid=false;display();}
-  function onFocus(){editing=true;display();}
+  function onFocus(){bindSubmitRoot();editing=true;display();}
   function onBlur(){editing=false;display();}
   function onInputKey(event:KeyboardEvent){
     if(event.isComposing||options.disabled)return;
@@ -205,7 +208,7 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
     presentation();if(options.inline)mountPanel();
     if(view?.ResizeObserver){observer=new view.ResizeObserver(()=>{measure();positioner?.update();});observer.observe(anchor);observer.observe(trailing);}
   }catch(cause){destroy();throw cause;}
-  return {element:root,input,get open(){return visible;},show,close,focus,reset,update(patch){
+  return {element:root,input,get open(){return visible;},show,close,focus,reset,refreshFormOwner:bindSubmitRoot,update(patch){
     if(disposed)return;
     const next={...options,...patch},inlineChanged=Boolean(next.inline)!==Boolean(options.inline),valueChanged=next.value!==options.value,alignChanged=next.align!==options.align;
     const becameLocked=Boolean(next.disabled||next.readonly)&&!Boolean(options.disabled||options.readonly);

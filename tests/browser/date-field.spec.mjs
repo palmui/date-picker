@@ -251,3 +251,34 @@ test('editable popup distinguishes inside and outside interactions in nested clo
  });
  expect(result).toEqual({opened:true,internal:true,siblingClosed:true,documentClosed:true});
 });
+
+
+test('native editable fields rebind submit and reset after moving between form trees',async({page})=>{
+ await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+ const result=await page.evaluate(async()=>{
+  const {mountTimePickerField}=await import('../../dist/index.js');
+  const detached=document.createElement('div'),events=[];
+  const field=mountTimePickerField(detached,{name:'time',value:'09:30',onChange:(value,reason)=>events.push([value,reason])});
+  const makeForm=()=>{
+   const host=document.createElement('div');document.body.append(host);
+   const form=document.createElement('form');host.attachShadow({mode:'closed'}).append(form);
+   return {host,form};
+  };
+  const first=makeForm(),second=makeForm(),submissions=[];
+  try{
+   first.form.append(detached);
+   first.form.addEventListener('submit',event=>{if(!event.defaultPrevented)submissions.push(new FormData(first.form).get('time'));event.preventDefault();});
+   const input=field.element.querySelector('input[type=text]');
+   input.value='10:15';input.dispatchEvent(new Event('input',{bubbles:true}));
+   first.form.requestSubmit();
+   const committed=field.value;
+   second.form.append(detached);
+   field.refreshFormOwner();
+   first.form.reset();await new Promise(resolve=>setTimeout(resolve,30));
+   const unaffected=field.value;
+   second.form.reset();await new Promise(resolve=>setTimeout(resolve,30));
+   return {submissions,committed,unaffected,reset:field.value,serialized:new FormData(second.form).get('time'),events};
+  }finally{field.destroy();first.host.remove();second.host.remove();}
+ });
+ expect(result).toEqual({submissions:['10:15'],committed:'10:15',unaffected:'10:15',reset:'09:30',serialized:'09:30',events:[['10:15','input'],['09:30','reset']]});
+});

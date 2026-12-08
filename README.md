@@ -57,3 +57,5 @@ External values are validated before form serialization, including while a popup
 The `resolveDatePickerFieldPresentation`, `resolveCalendarDatePickerFieldPresentation`, `resolveTimePickerFieldPresentation` and `resolvePeriodPickerFieldPresentation` helpers expose the same normalized text and form presentation without mounting DOM. They are intended for server rendering and custom renderer adapters; invalid configurations are rejected by the same validation as the native fields.
 
 The `disabledDate` constraint requires `view: 'calendar'` (including calendar plus time), or a calendar range/multiple selection. Wheel-only editable fields reject this option rather than silently accepting dates the application intended to disable.
+
+Native editable bindings rebind form listeners on user interaction and explicit updates. After moving a mounted field (or its ancestor) to another document/shadow tree, call `refreshFormOwner()` before an immediate programmatic submit or reset without user interaction. This mirrors the standalone engine's editable binding.

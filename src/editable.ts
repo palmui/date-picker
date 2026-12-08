@@ -17,6 +17,8 @@ export interface EditablePickerBinding<Options,Value> {
   show():void;
   close():void;
   focus():void;
+  /** Refresh form event ownership after a programmatic DOM tree move. */
+  refreshFormOwner():void;
   destroy():void;
 }
 export interface EditablePanel extends PickerFieldPanel {sync():void}
@@ -149,12 +151,29 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
     control.reset();control.close();
     if(!disposed&&token===revision&&changed)options.onChange?.(clonePickerValue(value),'reset');
   };
-  let releaseReset:()=>void;
-  try{releaseReset=listenFormReset(control.element,resetForm,resolveOwner);}catch(error){control.destroy();throw error;}
-  return {element:control.element,get value(){return clonePickerValue(value);},get open(){return control.open;},show:()=>control.show(),close:()=>control.close(),focus:()=>control.focus(),update(patch){
+  let releaseReset:(()=>void)|undefined,resetRoot:Node|undefined;
+  function refreshFormOwner(){
     if(disposed)return;
+    control.refreshFormOwner();
+    const next=control.element.getRootNode();
+    if(next===resetRoot)return;
+    const release=listenFormReset(control.element,resetForm,resolveOwner);
+    releaseReset?.();releaseReset=release;resetRoot=next;
+  }
+  const ownerEvents=['focusin','pointerdown','input'] as const;
+  try{
+    refreshFormOwner();
+    for(const event of ownerEvents)control.element.addEventListener(event,refreshFormOwner,true);
+  }catch(error){releaseReset?.();control.destroy();throw error;}
+  return {element:control.element,get value(){return clonePickerValue(value);},get open(){return control.open;},
+    refreshFormOwner,show(){refreshFormOwner();control.show();},close:()=>control.close(),focus(){refreshFormOwner();control.focus();},update(patch){
+    if(disposed)return;
+    refreshFormOwner();
     const beforeRevision=revision,next=snapshotPickerProps({...options,...patch});
     const normalized=clonePickerValue(config.normalize('value'in patch?patch.value:value,next));
     if(!disposed&&revision===beforeRevision)apply(next,normalized);
-  },destroy(){if(disposed)return;disposed=true;revision++;try{releaseReset();}finally{try{control.destroy();}finally{panel=undefined;}}}};
+  },destroy(){if(disposed)return;disposed=true;revision++;
+    for(const event of ownerEvents)control.element.removeEventListener(event,refreshFormOwner,true);
+    try{releaseReset?.();}finally{releaseReset=undefined;resetRoot=undefined;try{control.destroy();}finally{panel=undefined;}}
+  }};
 }
