@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
+  forbidOnly: !!process.env.CI,
   testDir: 'tests/browser',
   // Browser startup and fixture setup can contend for CPU with heap snapshots.
   // Keep assertion timeouts unchanged and cap runner parallelism in CI.
