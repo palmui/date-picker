@@ -375,3 +375,33 @@ test('immediate requestSubmit reconciles completed resets for text and inline fi
   canceled:['12:00','bad',false],final:['13:00','13:00'],changes:[['09:30','reset'],['09:30','reset']],
  });
 });
+
+
+test('flushFormReset synchronizes direct FormData without touching unrelated fields',async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const {mountTimePickerField,mountCalendarDatePickerField}=await import('../../dist/index.js');
+  const form=document.createElement('form');document.body.append(form);
+  const other=document.createElement('input');other.name='time';other.value='unrelated';other.defaultValue='unrelated';form.append(other);
+  const changes=[];
+  const time=mountTimePickerField(form,{name:'time',value:'09:30',onChange:(value,reason)=>changes.push([value,reason])});
+  const calendar=mountCalendarDatePickerField(form,{name:'date',value:new Date(2026,6,14),options:{inline:true,locale:'en'}});
+  const read=()=>({value:time.value,day:calendar.value.getDate(),time:new FormData(form).getAll('time'),date:new FormData(form).get('date')});
+  const flush=()=>{time.flushFormReset();calendar.flushFormReset();};
+  let inside;
+  try{
+   time.update({value:'11:00'});calendar.update({value:new Date(2026,6,20)});
+   form.addEventListener('reset',()=>{flush();inside=time.value;time.update({value:'12:00'});},{once:true});
+   form.reset();flush();const superseded=read();
+   form.addEventListener('reset',event=>event.preventDefault(),{once:true});
+   form.reset();flush();const canceled=read();
+   form.reset();flush();flush();const reset=read();
+   await new Promise(resolve=>setTimeout(resolve,30));
+   return {inside,superseded,canceled,reset,changes,final:read()};
+  }finally{time.destroy();calendar.destroy();form.remove();}
+ });
+ expect(result).toEqual({inside:'11:00',
+  superseded:{value:'12:00',day:14,time:['unrelated','12:00'],date:'2026-07-14'},
+  canceled:{value:'12:00',day:14,time:['unrelated','12:00'],date:'2026-07-14'},
+  reset:{value:'09:30',day:14,time:['unrelated','09:30'],date:'2026-07-14'},
+  changes:[['09:30','reset']],final:{value:'09:30',day:14,time:['unrelated','09:30'],date:'2026-07-14'}});
+});

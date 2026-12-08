@@ -18,6 +18,8 @@ export interface EditablePickerBinding<Options,Value> {
   focus():void;
   /** Refresh form event ownership after a programmatic DOM tree move. */
   refreshFormOwner():void;
+  /** Reconcile completed native resets before synchronously reading form data. */
+  flushFormReset():void;
   destroy():void;
 }
 export interface EditablePanel extends PickerFieldPanel {sync():void}
@@ -208,7 +210,7 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
     for(const event of ownerEvents)control.element.addEventListener(event,onOwnerEvent,true);
   }catch(error){releaseReset?.();control.destroy();throw error;}
   return {element:control.element,get value(){return clonePickerValue(value);},get open(){return control.open;},
-    refreshFormOwner,show(){refreshFormOwner();control.show();},close:()=>control.close(),focus(){refreshFormOwner();control.focus();},update(patch){
+    refreshFormOwner,flushFormReset:flushResets,show(){refreshFormOwner();control.show();},close:()=>control.close(),focus(){refreshFormOwner();control.focus();},update(patch){
     if(disposed)return;
     refreshFormOwner();
     const beforeRevision=revision,next=snapshotPickerProps({...options,...patch});

@@ -7,6 +7,7 @@ const props: DatePickerProps<'range'> = { options: { mode: 'range', view: 'calen
 const options: NativeDatePickerFieldOptions = { ...props, value, onChange(selected, reason) { void selected; void reason; } };
 const binding = mountDatePickerField(host, options);
 binding.update({ value });
+binding.flushFormReset();
 binding.destroy();
 resolveDatePickerFieldPresentation(options);
 formatCivilDate(start);
