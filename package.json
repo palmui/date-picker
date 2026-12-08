@@ -38,7 +38,7 @@
     "node": ">=20.19"
   },
   "peerDependencies": {
-    "@shelamkoff/date-picker": "0.1.0",
+    "@shelamkoff/date-picker": "^0.2.0",
     "@palmui/tokens": "^0.1.0",
     "@palmui/styles": "^0.1.0"
   },
@@ -50,7 +50,7 @@
     "serve": "vite --host 127.0.0.1 --port 5174 --strictPort"
   },
   "devDependencies": {
-    "@shelamkoff/date-picker": "file:vendor/date-picker-6de3c1e-range.tgz",
+    "@shelamkoff/date-picker": "^0.2.0",
     "typescript": "5.9.3",
     "vite": "8.3.6",
     "@playwright/test": "1.65.0"
