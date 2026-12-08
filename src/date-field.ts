@@ -28,13 +28,13 @@ const calendarLabels={pickerLabel:'Выбор даты',todayLabel:'Сегодн
 function calendarSettings(props:NativeDatePickerFieldOptions):CalendarPickerOptions{
  const o=props.options??{};
  const {formatValue:_format,...rest}=o;
- const bounds=resolveDateTextBounds(rest);
+ const bounds=resolveDateTextBounds(definedPickerOptions(rest));
  return {...(russian(o.locale)?calendarLabels:{}),monthYearNavigation:true,...bounds,mode:mode(props),inline:true,
    months:mode(props)==='range'&&o.months===2?2:1,showToday:o.showToday??o.showNow,clearable:Boolean(o.inline&&o.clearable),formatValue:null};
 }
 function dateSettings(props:NativeDatePickerFieldOptions):DateTimePickerOptions{
  const o=props.options??{};
- const bounds=resolveDateTextBounds(o,o.enableTime);
+ const bounds=resolveDateTextBounds(definedPickerOptions(o),o.enableTime);
  return {...(russian(o.locale)?{pickerLabel:'Выбор даты',nowLabel:'Сейчас',clearLabel:'Очистить дату',dayLabel:'День',monthLabel:'Месяц',yearLabel:'Год',hourLabel:'Часы',minuteLabel:'Минуты'}:{}),...bounds,inline:true,clearable:Boolean(o.inline&&o.clearable)};
 }
 function validSelection(props:NativeDatePickerFieldOptions,value:CalendarSelectionValue):CalendarSelectionValue|undefined{
@@ -48,7 +48,7 @@ function normalizeDate(props:NativeDatePickerFieldOptions,value:Date):Date|null{
 type CalendarTimeSettings=PickerOptional<Omit<DatePickerWidgetOptions,'value'|'onChange'>>;
 function sameDay(a:Date,b:Date){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();}
 function dayBounds(props:NativeDatePickerFieldOptions,day:Date){
- const o=resolveDateTextBounds(props.options??{},true),bounds=normalizeBounds(o.minDate,o.maxDate,true);
+ const o=resolveDateTextBounds(definedPickerOptions(props.options??{}),true),bounds=normalizeBounds(o.minDate,o.maxDate,true);
  const interval=dayInterval(day.getFullYear(),day.getMonth()+1,day.getDate(),true);
  if(!interval)return null;
  const minDate=bounds.min&&bounds.min>interval[0]?bounds.min:interval[0];
