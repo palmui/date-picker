@@ -2,6 +2,7 @@ import { CalendarDatePicker, CalendarSelectionController, DatePicker, DatePicker
 import { dateTextPlaceholder, formatDateText, formatSelectionText, parseDateText, parseSelectionText, resolveDateFormat, exactLocalDateTimes, dayInterval, normalizeBounds, resolveDateTextBounds } from '@shelamkoff/date-picker/core';
 import { normalizeCalendarSelection, calendarFormValue, inclusiveRangeDays, definedPickerOptions, pickerSelectionKey } from './model.js';
 import { defaultDateRangePresets } from './range-presets.js';
+import { isDateObject, snapshotPickerProps } from './snapshot.js';
 import { pickerIcon } from './icons.js';
 import { createWidgetSlot } from './widget-slot.js';
 import { mountEditablePicker, clonePickerValue, type EditablePickerBinding, type NativePickerValueOptions, type EditableConfig, type EditablePanel, type PickerContext } from './editable.js';
@@ -41,7 +42,7 @@ function validSelection(props:NativeDatePickerFieldOptions,value:CalendarSelecti
  try{return new CalendarSelectionController(definedPickerOptions(calendarSettings(props)),value).value;}
  catch(error){if(error instanceof RangeError)return undefined;throw error;}
 }
-function dateValue(value:CalendarSelectionValue):Date|null{return value instanceof Date?value:null;}
+function dateValue(value:CalendarSelectionValue):Date|null{return isDateObject(value)?value:null;}
 function normalizeDate(props:NativeDatePickerFieldOptions,value:Date):Date|null{
  return new DatePickerController(definedPickerOptions(dateSettings(props)),value).value;
 }
@@ -243,7 +244,7 @@ export function mountCalendarDatePickerField(host:HTMLElement,initial:NativeCale
    return {...field,calendarFormatValue:formatValue,
      options:{...settings,view:'calendar',enableTime:false,triggerId:id,ariaLabel,ariaLabelledby,ariaDescribedby:describedBy,invalid,popoverAlign:align}};
  }
- let options={...initial};
+ let options=snapshotPickerProps(initial);
  const binding=mountEditablePicker(host,adapt(options),configuration(true));
  let revision=0,disposed=false;
  return {
@@ -251,7 +252,7 @@ export function mountCalendarDatePickerField(host:HTMLElement,initial:NativeCale
    show:binding.show,close:binding.close,focus:binding.focus,
    update(patch){
      if(disposed)return;
-     const token=++revision,next={...options,...patch};
+     const token=++revision,next=snapshotPickerProps({...options,...patch});
      binding.update(adapt(next));
      if(!disposed&&token===revision)options=next;
    },

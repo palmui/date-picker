@@ -1,6 +1,7 @@
 import type { CalendarSelectionValue } from '@shelamkoff/date-picker';
 import { definedPickerOptions, pickerSelectionKey, type DefinedPickerOptions } from './model.js';
 import type { PickerFieldPanel } from './field.js';
+import { isDateObject } from './snapshot.js';
 
 export interface PickerWidget<Value,Settings extends object> {
   readonly value:Value;
@@ -10,7 +11,7 @@ export interface PickerWidget<Value,Settings extends object> {
   destroy():void;
 }
 export interface WidgetSlot<Value,Settings extends object> extends PickerFieldPanel {sync(settings:Settings,value:Value):void}
-const equal=(a:unknown,b:unknown)=>a instanceof Date&&b instanceof Date?a.getTime()===b.getTime():Object.is(a,b);
+const equal=(a:unknown,b:unknown)=>isDateObject(a)&&isDateObject(b)?Date.prototype.getTime.call(a)===Date.prototype.getTime.call(b):Object.is(a,b);
 export function createWidgetSlot<Value extends CalendarSelectionValue|string,Settings extends object,Reason>(
   host:HTMLElement,create:(element:HTMLElement,options:DefinedPickerOptions<Settings>&{value:Value;onChange:(value:Value,reason:Reason)=>void})=>PickerWidget<Value,Settings>,
   change:(value:Value,reason:Reason)=>void,requiresRemount?:(next:Settings,previous:Settings)=>boolean,

@@ -1,5 +1,6 @@
 import { listenFormReset } from '@palmui/core';
 import { pickerSelectionKey } from './model.js';
+import { isDateObject, snapshotPickerProps } from './snapshot.js';
 import type { CalendarSelectionValue, DatePickerChangeReason, CalendarChangeReason } from '@shelamkoff/date-picker';
 import { mountPickerField, type PickerFieldPresentation, type PickerFieldBinding, type PickerFieldPanel } from './field.js';
 import type { PickerFieldProps } from './types.js';
@@ -34,7 +35,7 @@ export interface EditableConfig<Options,Value>{
   resetDraft?():void|(()=>void);
 }
 export function clonePickerValue<V extends CalendarSelectionValue|string>(value:V):V{
-  if(value instanceof Date)return new Date(value) as V;
+  if(isDateObject(value))return new Date(Date.prototype.getTime.call(value)) as V;
   if(value&&typeof value==='object'){
     if('start' in value)return {start:value.start?new Date(value.start):null,end:value.end?new Date(value.end):null} as V;
     return value.map(date=>new Date(date)) as unknown as V;
@@ -44,7 +45,7 @@ export function clonePickerValue<V extends CalendarSelectionValue|string>(value:
 export function mountEditablePicker<Value extends CalendarSelectionValue|string,Options extends NativePickerValueOptions<Value>>(
   host:HTMLElement,initial:Options,config:EditableConfig<Options,Value>,
 ):EditablePickerBinding<Options,Value>{
-  let options={...initial},value=clonePickerValue(config.normalize(initial.value,options)),panel:EditablePanel|undefined,field:PickerFieldBinding|undefined,disposed=false;
+  let options=snapshotPickerProps(initial),value=clonePickerValue(config.normalize(initial.value,options)),panel:EditablePanel|undefined,field:PickerFieldBinding|undefined,disposed=false;
   const baseline=clonePickerValue(value);
   let revision=0;
   let presentation=config.presentation(options,value);
@@ -139,7 +140,7 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   try{releaseReset=listenFormReset(control.element,resetForm,resolveOwner);}catch(error){control.destroy();throw error;}
   return {element:control.element,get value(){return clonePickerValue(value);},get open(){return control.open;},show:()=>control.show(),close:()=>control.close(),focus:()=>control.focus(),update(patch){
     if(disposed)return;
-    const beforeRevision=revision,next={...options,...patch};
+    const beforeRevision=revision,next=snapshotPickerProps({...options,...patch});
     const normalized=clonePickerValue(config.normalize('value'in patch?patch.value:value,next));
     if(!disposed&&revision===beforeRevision)apply(next,normalized);
   },destroy(){if(disposed)return;disposed=true;revision++;try{releaseReset();}finally{try{control.destroy();}finally{panel=undefined;}}}};

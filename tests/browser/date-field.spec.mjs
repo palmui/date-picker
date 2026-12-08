@@ -113,3 +113,40 @@ test('native editable dates share the text domain of the standalone engine',asyn
  });
  expect(result).toEqual({date:9999,form:'9999-12-31',rejected:true});
 });
+
+test('native fields own a snapshot of mutable date bounds and static range presets',async({page})=>{
+ const result=await page.evaluate(()=>{
+   const {date,range}=window.api;
+   const minimum=new Date(2026,6,1);
+   const options={view:'wheel',minDate:minimum,locale:'en'};
+   date.update({options,value:new Date(2026,6,14)});
+   minimum.setDate(30);options.minDate=new Date(2026,7,1);
+   date.update({label:'Snapshot date'});
+   const afterMutation=date.value.getDate();
+   let rejected=false;
+   try{date.update({options:{...options,maxDate:new Date(2026,6,1)}})}catch(error){rejected=error instanceof RangeError;}
+   date.update({label:'Date'});
+   const afterRejected=date.value.getDate();
+   const preset={label:'Snapshot range',value:{start:new Date(2026,6,8),end:new Date(2026,6,14)}};
+   range.update({options:{view:'calendar',mode:'range',confirm:true,presets:[preset],locale:'en'}});
+   preset.label='Mutated';preset.value.start.setDate(10);
+   range.update({label:'Range'});
+   return {afterMutation,afterRejected,rejected};
+ });
+ expect(result).toEqual({afterMutation:14,afterRejected:14,rejected:true});
+ const range=page.getByRole('combobox',{name:'Range'});
+ await range.focus();await range.press('ArrowDown');
+ await page.getByRole('button',{name:'Snapshot range',exact:true}).click();
+ await page.getByRole('button',{name:'Apply',exact:true}).click();
+ expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('range'))).toBe('2026-07-08/2026-07-14');
+});
+test('date fields accept real Dates from another window without losing the selection',async({page})=>{
+ const result=await page.evaluate(()=>{
+   const frame=document.createElement('iframe');document.body.append(frame);
+   const foreign=new frame.contentWindow.Date(2026,6,23);
+   window.api.date.update({value:foreign});
+   const result={value:window.api.date.value?.getDate(),form:new FormData(document.querySelector('#form')).get('date')};
+   frame.remove();return result;
+ });
+ expect(result).toEqual({value:23,form:'2026-07-23'});
+});

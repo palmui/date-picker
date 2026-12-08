@@ -1,21 +1,22 @@
 import { formatDateText, civilDayNumber } from '@shelamkoff/date-picker/core';
 import type { CalendarSelectionValue, CalendarSelectionMode } from '@shelamkoff/date-picker';
+import { isDateObject } from './snapshot.js';
 
 export function pickerSelectionKey(value: CalendarSelectionValue | string | undefined):string {
   if(value===null||value===undefined)return '';
   if(typeof value==='string')return 'text:'+value;
-  if(value instanceof Date)return 'date:'+value.getTime();
+  if(isDateObject(value))return 'date:'+Date.prototype.getTime.call(value);
   if('start' in value)return 'range:'+value.start?.getTime()+'/'+value.end?.getTime();
   return 'multiple:'+value.map(date=>date.getTime()).join(',');
 }
 export function normalizeCalendarSelection(value: CalendarSelectionValue | undefined,mode:CalendarSelectionMode):CalendarSelectionValue{
   if(mode==='multiple')return Array.isArray(value)?value:[];
   if(mode==='range')return value&&'start' in value?value:{start:null,end:null};
-  return value instanceof Date?value:null;
+  return isDateObject(value)?value:null;
 }
 export function calendarFormValue(value:CalendarSelectionValue):string|readonly string[]{
   if(value===null)return '';
-  if(value instanceof Date)return formatDateText(value,'iso');
+  if(isDateObject(value))return formatDateText(value,'iso');
   if('start' in value)return value.start&&value.end?formatDateText(value.start,'iso')+'/'+formatDateText(value.end,'iso'):'';
   return value.map(date=>formatDateText(date,'iso'));
 }
