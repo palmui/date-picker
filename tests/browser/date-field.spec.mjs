@@ -224,3 +224,27 @@ test('calendar-time exposes a neighboring civil day briefly available before a m
   expect(await page.evaluate(()=>window.api.date.value.toISOString())).toBe('2009-11-01T02:30:00.000Z');
  }finally{await context.close();}
 });
+
+
+test('editable popup distinguishes inside and outside interactions in nested closed shadows',async({page})=>{
+ await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+ const result=await page.evaluate(async()=>{
+  const {mountDatePickerField}=await import('../../dist/index.js');
+  const outer=document.createElement('div');document.body.append(outer);
+  const a=outer.attachShadow({mode:'closed'}),inner=document.createElement('div');a.append(inner);
+  const b=inner.attachShadow({mode:'closed'}),mount=document.createElement('div'),sibling=document.createElement('button');b.append(mount,sibling);
+  const field=mountDatePickerField(mount,{value:new Date(2026,6,14),options:{view:'calendar',locale:'en'}});
+  const pointer=target=>target.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,composed:true,pointerId:7}));
+  try{
+   field.show();
+   const opened=field.open;
+   pointer(field.element.querySelector('input'));
+   const internal=field.open;
+   pointer(sibling);
+   const siblingClosed=!field.open;
+   field.show();pointer(document.body);
+   return {opened,internal,siblingClosed,documentClosed:!field.open};
+  }finally{field.destroy();outer.remove();}
+ });
+ expect(result).toEqual({opened:true,internal:true,siblingClosed:true,documentClosed:true});
+});

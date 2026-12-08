@@ -41,13 +41,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: palmui/popover
-          ref: b21824ca5886fd4f8162b00bc46d6f0d6be2f2a9
+          ref: 05edea319480998a082dd3fb10b8cb69c8415b11
           path: .dependencies/popover
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: Shelamkoff/date-picker
-          ref: a5df63d33dc762a939ed2ecf1543db40ac3eec6f
+          ref: c9826522d70ab1e126fd4c751a726733533a15ac
           path: .dependencies/date-picker-engine
           persist-credentials: false
       - run: |
