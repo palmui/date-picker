@@ -1,7 +1,9 @@
+import { listenFormReset } from '@palmui/core';
+import { pickerSelectionKey } from './model.js';
 import type { CalendarSelectionValue, DatePickerChangeReason, CalendarChangeReason } from '@shelamkoff/date-picker';
 import { mountPickerField, type PickerFieldPresentation, type PickerFieldBinding, type PickerFieldPanel } from './field.js';
 import type { PickerFieldProps } from './types.js';
-export type NativePickerChangeReason=DatePickerChangeReason|CalendarChangeReason|'input';
+export type NativePickerChangeReason=DatePickerChangeReason|CalendarChangeReason|'input'|'reset';
 export interface NativePickerValueOptions<Value> extends PickerFieldProps {
   value?:Value|undefined;
   onChange?:((value:Value,reason:NativePickerChangeReason)=>void)|undefined;
@@ -43,12 +45,16 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   host:HTMLElement,initial:Options,config:EditableConfig<Options,Value>,
 ):EditablePickerBinding<Options,Value>{
   let options={...initial},value=clonePickerValue(config.normalize(initial.value,options)),panel:EditablePanel|undefined,field:PickerFieldBinding|undefined,disposed=false;
+  const baseline=clonePickerValue(value);
   let revision=0;
   function refresh(){if(disposed)return;field?.update(config.presentation(options,value));panel?.sync();}
   function publish(next:Value,reason:NativePickerChangeReason,close=false){
     if(disposed)return;
     const token=++revision;
-    value=clonePickerValue(next);config.resetDraft?.();refresh();field?.reset();
+    value=clonePickerValue(next);config.resetDraft?.();refresh();
+    if(disposed||token!==revision)return;
+    field?.reset();
+    if(disposed||token!==revision)return;
     options.onChange?.(clonePickerValue(value),reason);
     if(!disposed&&token===revision&&close)field?.close(true);
   }
@@ -60,10 +66,31 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
     onOpenChange(){config.resetDraft?.();}
   });
   const control=field;
+  // Resolve the current form, including external ownership and inline pickers
+  // whose editable input is not attached to the document.
+  const resolveOwner=()=>{
+    if(options.form!==undefined){
+      const owner=control.element.ownerDocument.getElementById(options.form);
+      return owner?.tagName==='FORM'?owner as HTMLFormElement:null;
+    }
+    return control.element.closest('form');
+  };
+  const resetForm=()=>{
+    if(disposed)return;
+    const next=clonePickerValue(config.normalize(clonePickerValue(baseline),options));
+    const changed=pickerSelectionKey(value)!==pickerSelectionKey(next);
+    const token=++revision;
+    value=next;config.resetDraft?.();refresh();
+    if(disposed||token!==revision)return;
+    control.reset();control.close();
+    if(!disposed&&token===revision&&changed)options.onChange?.(clonePickerValue(value),'reset');
+  };
+  let releaseReset:()=>void;
+  try{releaseReset=listenFormReset(control.element,resetForm,resolveOwner);}catch(error){control.destroy();throw error;}
   return {element:control.element,get value(){return clonePickerValue(value);},get open(){return control.open;},show:()=>control.show(),close:()=>control.close(),focus:()=>control.focus(),update(patch){
     if(disposed)return;
     const next={...options,...patch};
     const normalized=clonePickerValue(config.normalize('value'in patch?patch.value:value,next));
     revision++;options=next;value=normalized;config.resetDraft?.();refresh();
-  },destroy(){if(disposed)return;disposed=true;revision++;control.destroy();panel=undefined;}};
+  },destroy(){if(disposed)return;disposed=true;revision++;try{releaseReset();}finally{try{control.destroy();}finally{panel=undefined;}}}};
 }

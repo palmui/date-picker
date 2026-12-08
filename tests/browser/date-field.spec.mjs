@@ -17,3 +17,16 @@ test('range presets draft does not change the form until apply, and Escape disca
  expect(await page.evaluate(()=>window.api.events)).toEqual([['2026-07-08','2026-07-14','select']]);
  await page.evaluate(()=>{window.api.date.destroy();window.api.range.destroy();});await expect(page.locator('.palm-ui-date-picker')).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
 });
+
+test('form reset discards range confirmation draft and restores committed date model',async({page})=>{
+ const date=page.getByRole('combobox',{name:'Date'}),range=page.getByRole('combobox',{name:'Range'});
+ await date.fill('2026-07-20');await date.press('Enter');
+ await range.press('ArrowDown');await page.getByRole('button',{name:'Last 7 days',exact:true}).click();
+ await page.getByRole('button',{name:'Apply',exact:true}).click();
+ await range.press('ArrowDown');await page.getByRole('button',{name:'Last 30 days',exact:true}).click();
+ await page.evaluate(()=>document.querySelector('#form').reset());
+ await expect(date).toHaveValue('2026-07-14');await expect(range).toHaveValue('');
+ await expect(page.getByRole('dialog',{name:'Date picker'})).toHaveCount(0);
+ expect(await page.evaluate(()=>Object.fromEntries(new FormData(document.querySelector('#form'))))).toEqual({date:'2026-07-14',range:''});
+ expect(await page.evaluate(()=>window.api.events.slice(-2))).toEqual([['2026-07-14','reset'],[null,null,'reset']]);
+});

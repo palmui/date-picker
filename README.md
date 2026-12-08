@@ -13,3 +13,5 @@ Use `@palmui/date-picker/civil` for civil date arithmetic without importing the 
 `mountTimePickerField` and `mountPeriodPickerField` use the shared editable field and the pinned wheel/period engines. Their `value`, `update`, `show`, `close`, `focus` and `destroy` APIs preserve ownership and emit only committed user changes. The upstream engine adapters remain available for callers that prefer the engine's own field.
 
 `mountDatePickerField` uses the same editable shell for wheel dates, calendar selection (single, multiple, range), calendar plus time, two-month ranges, localized presets and explicit confirmation. The range draft is not serialized to the form until Apply; Escape and Cancel discard it. Existing low-level engine mounts remain compatible.
+
+Native editable fields restore their initial value on form reset, discard pending edits and range drafts, and emit `onChange(value, 'reset')` only when the committed value changes. The reset listener follows the current form owner and is removed on destroy.

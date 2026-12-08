@@ -16,3 +16,17 @@ test('period validation, precision switching and silent external values',async({
  expect(await page.evaluate(()=>window.api.events)).toEqual([['2026-10','input']]);
  await page.evaluate(()=>{window.api.time.destroy();window.api.period.destroy();});await expect(page.locator('.palm-ui-date-picker')).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
 });
+
+test('native form reset restores time and period baseline, validation, and hidden form values',async({page})=>{
+ const time=page.getByRole('combobox',{name:'Time'}),period=page.getByRole('combobox',{name:'Period'});
+ await time.fill('10:45');await time.press('Enter');
+ await period.fill('2026-10');await period.press('Enter');
+ await time.fill('09:31');await time.press('Enter');await expect(time).toHaveAttribute('aria-invalid','true');
+ await page.evaluate(()=>document.querySelector('#form').reset());
+ await expect(time).toHaveValue('09:30');await expect(time).not.toHaveAttribute('aria-invalid');
+ await expect(period).toHaveValue('2026-07');
+ expect(await page.evaluate(()=>Object.fromEntries(new FormData(document.querySelector('#form'))))).toEqual({time:'09:30',period:'2026-07'});
+ expect(await page.evaluate(()=>window.api.events.slice(-2))).toEqual([['09:30','reset'],['2026-07','reset']]);
+ await page.evaluate(()=>{window.api.period.update({value:'2026-11',options:{locale:'en',precision:'month',inline:true}});document.querySelector('#form').reset()});
+ await expect.poll(()=>page.evaluate(()=>window.api.period.value)).toBe('2026-07');
+});
