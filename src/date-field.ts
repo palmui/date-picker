@@ -1,5 +1,5 @@
 import { CalendarDatePicker, CalendarSelectionController, DatePicker, DatePickerController, type DatePickerWidgetOptions, type CalendarSelectionValue, type CalendarSelectionMode, type CalendarChangeReason, type DatePickerChangeReason } from '@shelamkoff/date-picker';
-import { dateTextPlaceholder, formatDateText, formatSelectionText, parseDateText, parseSelectionText, resolveDateFormat, exactLocalDateTimes, dayInterval, normalizeBounds, resolveDateTextBounds } from '@shelamkoff/date-picker/core';
+import { dateTextPlaceholder, formatDateText, formatSelectionText, parseDateText, parseSelectionText, resolveDateFormat, exactLocalDateTimes, dayInterval, normalizeBounds, resolveDateTextBounds, civilDayNumber, civilDayParts } from '@shelamkoff/date-picker/core';
 import { normalizeCalendarSelection, calendarFormValue, inclusiveRangeDays, definedPickerOptions, pickerSelectionKey } from './model.js';
 import { defaultDateRangePresets } from './range-presets.js';
 import { isDateObject, snapshotPickerProps } from './snapshot.js';
@@ -29,8 +29,9 @@ const calendarLabels={pickerLabel:'Выбор даты',todayLabel:'Сегодн
 function calendarSettings(props:NativeDatePickerFieldOptions):CalendarPickerOptions{
  const o=props.options??{};
  const {formatValue:_format,...rest}=o;
- const bounds=resolveDateTextBounds(definedPickerOptions(rest));
- return {...(russian(o.locale)?calendarLabels:{}),monthYearNavigation:true,...bounds,mode:mode(props),inline:true,
+ const bounds=resolveDateTextBounds(definedPickerOptions(rest),kind(props)==='calendar-time');
+ const calendarBounds=kind(props)==='calendar-time'?calendarTimeConstraints(bounds):bounds;
+ return {...(russian(o.locale)?calendarLabels:{}),monthYearNavigation:true,...bounds,...calendarBounds,mode:mode(props),inline:true,
    months:mode(props)==='range'&&o.months===2?2:1,showToday:o.showToday??o.showNow,clearable:Boolean(o.inline&&o.clearable),formatValue:null};
 }
 function dateSettings(props:NativeDatePickerFieldOptions):DateTimePickerOptions{
@@ -48,13 +49,53 @@ function normalizeDate(props:NativeDatePickerFieldOptions,value:Date):Date|null{
 }
 type CalendarTimeSettings=PickerOptional<Omit<DatePickerWidgetOptions,'value'|'onChange'>>;
 function sameDay(a:Date,b:Date){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();}
-function dayBounds(props:NativeDatePickerFieldOptions,day:Date){
- const o=resolveDateTextBounds(definedPickerOptions(props.options??{}),true),bounds=normalizeBounds(o.minDate,o.maxDate,true);
- const interval=dayInterval(day.getFullYear(),day.getMonth()+1,day.getDate(),true);
+type InstantBounds={minDate:Date;maxDate:Date};
+function roundedTimeBounds(bounds:InstantBounds):InstantBounds{
+ const normalized=normalizeBounds(bounds.minDate,bounds.maxDate,true);
+ return {minDate:normalized.min!,maxDate:normalized.max!};
+}
+function ordinal(date:Date){return civilDayNumber(date.getFullYear(),date.getMonth()+1,date.getDate());}
+function boundedDay(year:number,month:number,day:number,bounds:InstantBounds):InstantBounds|null{
+ const interval=dayInterval(year,month,day,true);
  if(!interval)return null;
- const minDate=bounds.min&&bounds.min>interval[0]?bounds.min:interval[0];
- const maxDate=bounds.max&&bounds.max<interval[1]?bounds.max:interval[1];
- return minDate<=maxDate?{minDate,maxDate}:null;
+ const lower=bounds.minDate>interval[0]?bounds.minDate:interval[0];
+ const upper=bounds.maxDate<interval[1]?bounds.maxDate:interval[1];
+ if(lower>upper)return null;
+ const matches=(value:Date)=>value.getFullYear()===year&&value.getMonth()+1===month&&value.getDate()===day;
+ // Usually the clipped endpoints themselves belong to the requested day.
+ // A rollback just after midnight can interrupt that day with a different
+ // civil date. Resolve exact minutes in this exceptional case instead.
+ let minDate:Date|undefined=matches(lower)?lower:undefined;
+ let maxDate:Date|undefined=matches(upper)?upper:undefined;
+ if(minDate&&maxDate)return {minDate,maxDate};
+ for(let minute=0;minute<1440;minute++){
+   for(const candidate of exactLocalDateTimes(year,month,day,Math.floor(minute/60),minute%60)){
+     if(candidate<lower||candidate>upper)continue;
+     if(!minDate||candidate<minDate)minDate=candidate;
+     if(!maxDate||candidate>maxDate)maxDate=candidate;
+   }
+ }
+ return minDate&&maxDate?{minDate,maxDate}:null;
+}
+function calendarTimeConstraints(bounds:InstantBounds&{disabledDate?:((date:Date)=>boolean)|null|undefined}):Pick<CalendarPickerOptions,'minDate'|'maxDate'|'disabledDate'>{
+ const rounded=roundedTimeBounds(bounds),first=ordinal(rounded.minDate),last=ordinal(rounded.maxDate);
+ let lo=Math.min(first,last),hi=Math.max(first,last);
+ // Historical midnight rollbacks can expose a neighboring civil day even
+ // when both instant endpoints have the same local date. Check neighbors
+ // instead of treating the endpoint civil dates as absolute cutoffs.
+ for(const n of [lo-2,lo-1,hi+1,hi+2]){
+   const {year,month,day}=civilDayParts(n);
+   if(year>=0&&year<=9999&&boundedDay(year,month,day,rounded)){lo=Math.min(lo,n);hi=Math.max(hi,n);}
+ }
+ const date=(n:number)=>{const {year,month,day}=civilDayParts(n);return dayInterval(year,month,day,false)![0];};
+ const predicate=bounds.disabledDate;
+ if(predicate!=null&&typeof predicate!=='function')throw new TypeError('disabledDate must be a function or null');
+ return {minDate:date(lo),maxDate:date(hi),disabledDate:value=>
+   !boundedDay(value.getFullYear(),value.getMonth()+1,value.getDate(),rounded)||Boolean(predicate?.(value))};
+}
+function dayBounds(props:NativeDatePickerFieldOptions,day:Date){
+ const bounds=roundedTimeBounds(resolveDateTextBounds(definedPickerOptions(props.options??{}),true));
+ return boundedDay(day.getFullYear(),day.getMonth()+1,day.getDate(),bounds);
 }
 /** Preserve the selected occurrence of an autumn clock fold whenever possible. */
 function occurrence(day:Date,hour:number,minute:number,reference:Date|null,bounds:{minDate:Date;maxDate:Date}){

@@ -198,3 +198,29 @@ test('wheel rejects a disabledDate update atomically without changing the form',
  });
  expect(result).toEqual({rejected:true,value:'2026-07-14'});
 });
+
+
+test('calendar-time disables a date with no whole minute inside the instant bounds',async({browser})=>{
+ const context=await browser.newContext({timezoneId:'UTC'});
+ try{
+  const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+  await page.evaluate(()=>window.api.date.update({value:new Date('2026-07-15T00:00:00Z'),options:{view:'calendar',enableTime:true,locale:'en',inline:true,minDate:new Date('2026-07-14T23:59:30Z'),maxDate:new Date('2026-07-15T00:01:00Z')}}));
+  const calendar=page.locator('.palm-ui-date-picker__calendar-time');
+  const previous=calendar.getByRole('button',{name:/July 14, 2026/});
+  await expect(previous).toBeDisabled();
+  await expect(calendar.getByRole('button',{name:/July 15, 2026/})).toBeEnabled();
+  expect(await page.evaluate(()=>window.api.date.value.toISOString())).toBe('2026-07-15T00:00:00.000Z');
+ }finally{await context.close();}
+});
+
+test('calendar-time exposes a neighboring civil day briefly available before a midnight rollback',async({browser})=>{
+ const context=await browser.newContext({timezoneId:'America/St_Johns'});
+ try{
+  const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+  await page.evaluate(()=>window.api.date.update({value:new Date('2009-11-01T02:00:00Z'),options:{view:'calendar',enableTime:true,locale:'en',inline:true,minDate:new Date('2009-11-01T02:00:00Z'),maxDate:new Date('2009-11-01T03:00:00Z')}}));
+  const calendar=page.locator('.palm-ui-date-picker__calendar-time');
+  await expect(calendar.getByRole('button',{name:/November 1, 2009/})).toBeEnabled();
+  await calendar.getByRole('button',{name:/November 1, 2009/}).click();
+  expect(await page.evaluate(()=>window.api.date.value.toISOString())).toBe('2009-11-01T02:30:00.000Z');
+ }finally{await context.close();}
+});
