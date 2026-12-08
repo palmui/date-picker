@@ -6,7 +6,7 @@ Civil-date utilities and native wheel, calendar, time, period and editable date 
 
 Source-package documentation for 0.1.0; registry availability is not assumed. Obtain compatible source-built archives of core, tokens, styles, popover and date-picker; the [gallery bootstrap](https://github.com/palmui/palmui.github.io/blob/main/scripts/bootstrap.mjs) records the pinned dependency set and packaging order. Install the matching archives in the consumer application.
 
-The DOM widgets require the compatible `@shelamkoff/date-picker` 0.1.0 peer. For the extended calendar behavior use the retained `vendor/date-picker-6de3c1e-range.tgz` archive. Load `@palmui/popover/dropdown-menu.css` for editable popovers.
+The DOM widgets require `@shelamkoff/date-picker@^0.2.0`, including the extended calendar and time/period APIs. Until registry publication, CI builds the reviewed upstream 0.2.0 source revision. Load `@palmui/popover/dropdown-menu.css` for editable popovers.
 
 ```ts
 import '@palmui/tokens/palm.css';

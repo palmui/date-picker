@@ -37,13 +37,21 @@ jobs:
           ref: b21824ca5886fd4f8162b00bc46d6f0d6be2f2a9
           path: .dependencies/popover
           persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Shelamkoff/date-picker
+          ref: 3c4485d567c25f458aac6ce2ad3f0d27565f7990
+          path: .dependencies/date-picker-engine
+          persist-credentials: false
       - run: |
-          test "$(git hash-object vendor/date-picker-6de3c1e-range.tgz)" = "4cf9db7261616c494bb2875019b239bc6f96172f"
+          (cd .dependencies/date-picker-engine && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP")
           (cd .dependencies/tokens && npm pack --pack-destination "$RUNNER_TEMP")
           (cd .dependencies/styles && npm pack --pack-destination "$RUNNER_TEMP")
           (cd .dependencies/core && npm install --ignore-scripts && npm pack --pack-destination "$RUNNER_TEMP")
           (cd .dependencies/popover && npm install --ignore-scripts --no-save "$RUNNER_TEMP/palmui-core-0.1.0.tgz" "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" && npm pack --pack-destination "$RUNNER_TEMP")
-          npm install --ignore-scripts --no-save "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" "$RUNNER_TEMP/palmui-styles-0.1.0.tgz" "$RUNNER_TEMP/palmui-core-0.1.0.tgz" "$RUNNER_TEMP/palmui-popover-0.1.0.tgz"
+          npm install --ignore-scripts --no-save "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" "$RUNNER_TEMP/palmui-styles-0.1.0.tgz" "$RUNNER_TEMP/palmui-core-0.1.0.tgz" "$RUNNER_TEMP/palmui-popover-0.1.0.tgz" "$RUNNER_TEMP/shelamkoff-date-picker-0.2.0.tgz"
+      - name: Verify the calendar engine baseline
+        run: node --input-type=module -e 'import assert from "node:assert/strict"; import { readFileSync } from "node:fs"; assert.equal(JSON.parse(readFileSync("node_modules/@shelamkoff/date-picker/package.json", "utf8")).version, "0.2.0")'
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
