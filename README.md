@@ -1,12 +1,42 @@
 # Palm UI Date Picker
 
-Framework-independent civil date utilities, selection/form-value contracts, localized range presets and adapters for the existing date, calendar, time and period engine. Import `@palmui/tokens/palm.css`, `@palmui/styles/index.css` and `@palmui/date-picker/styles.css`.
+Civil-date utilities and native wheel, calendar, time, period and editable date fields. Use the date model independently of the rendering engine.
 
-The native `mountWheelDatePicker`, `mountCalendarDatePicker`, `mountTimePicker` and `mountPeriodPicker` expose the upstream widget as `binding.widget` and remove only their own container on `destroy()`. The engine's own field controls are retained; the Palm custom editable field and composite range confirmation UI are separate adapter work. The exact modified engine archive is retained as a development fixture and requires the consumer to install the matching `@shelamkoff/date-picker` peer.
+## Setup
 
-Use `@palmui/date-picker/civil` for civil date arithmetic without importing the engine. A civil date is not a UTC timestamp.
+Source-package documentation for 0.1.0; registry availability is not assumed. Obtain compatible source-built archives of core, tokens, styles, popover and date-picker; the [gallery bootstrap](https://github.com/palmui/palmui.github.io/blob/main/scripts/bootstrap.mjs) records the pinned dependency set and packaging order. Install the matching archives in the consumer application.
 
-## Shared editable field
+The DOM widgets require the compatible `@shelamkoff/date-picker` 0.1.0 peer. For the extended calendar behavior use the retained `vendor/date-picker-6de3c1e-range.tgz` archive. Load `@palmui/popover/dropdown-menu.css` for editable popovers.
+
+```ts
+import '@palmui/tokens/palm.css';
+import '@palmui/styles/index.css';
+import '@palmui/date-picker/styles.css';
+```
+
+## Usage
+
+```ts
+import { parseCivilDate, formatCivilDate, shiftCivilDate } from '@palmui/date-picker/civil';
+
+const date = parseCivilDate('2026-12-08')!;
+formatCivilDate(shiftCivilDate(date, 1)); // '2026-12-09'
+```
+
+The civil subpath needs no widget engine. A civil date is not a UTC timestamp.
+
+## API overview
+
+- `parseCivilDate(value)` returns a local Date or undefined for invalid/unrepresentable dates.
+- `formatCivilDate(date)` returns YYYY-MM-DD and throws RangeError for invalid dates or years outside 0000–9999.
+- `shiftCivilDate(date, days)` returns a new Date; invalid or out-of-range shifts throw RangeError.
+- `normalizeWeekStart(value = 1)` returns an integer weekday 0–6, defaulting to Monday (1) for invalid input.
+- `startOfCivilWeek(date, weekStartsOn = 1)` returns the start of the corresponding civil week.
+- `pickerSelectionKey`, `normalizeCalendarSelection`, `calendarFormValue`, `inclusiveRangeDays` and range-preset helpers support single, multiple and range values. `definedPickerOptions` omits undefined keys.
+
+The native `mountWheelDatePicker`, `mountCalendarDatePicker`, `mountTimePicker` and `mountPeriodPicker` expose the upstream widget as `binding.widget` and remove only their own container on `destroy()`. Use the lower-level mounts for the engine's own field, or the editable field mounts below for the Palm presentation. 
+
+### Editable fields
 
 `mountPickerField(host, options)` is a framework-independent shell for text entry, custom validity, hidden form values, inline panels and anchored popovers. The caller supplies `submit`, `mountPanel` and optional `onOpenChange`. The shell never writes an unvalidated draft into form values, and owns all listeners and panel lifecycle. Load `@palmui/popover/dropdown-menu.css` with the date picker stylesheet.
 
@@ -15,3 +45,9 @@ Use `@palmui/date-picker/civil` for civil date arithmetic without importing the 
 `mountDatePickerField` uses the same editable shell for wheel dates, calendar selection (single, multiple, range), calendar plus time, two-month ranges, localized presets and explicit confirmation. The range draft is not serialized to the form until Apply; Escape and Cancel discard it. Existing low-level engine mounts remain compatible.
 
 Native editable fields restore their initial value on form reset, discard pending edits and range drafts, and emit `onChange(value, 'reset')` only when the committed value changes. The reset listener follows the current form owner and is removed on destroy.
+
+## Component guides
+
+[date picker](https://github.com/palmui/palmui.github.io/blob/main/docs/components/date-picker.md). [Vue adapter](https://github.com/palmui/vue/tree/main/packages/date-picker). The gallery uses pinned dependencies; its examples are not a complete reference for every source revision.
+
+MIT — [license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md).
