@@ -50,12 +50,16 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   function refresh(){if(disposed)return;field?.update(config.presentation(options,value));panel?.sync();}
   function publish(next:Value,reason:NativePickerChangeReason,close=false){
     if(disposed)return;
+    const previousRevision=revision;
+    const normalized=clonePickerValue(config.normalize(next,options));
+    if(disposed||previousRevision!==revision)return;
+    const changed=pickerSelectionKey(value)!==pickerSelectionKey(normalized);
     const token=++revision;
-    value=clonePickerValue(next);config.resetDraft?.();refresh();
+    value=normalized;config.resetDraft?.();refresh();
     if(disposed||token!==revision)return;
     field?.reset();
     if(disposed||token!==revision)return;
-    options.onChange?.(clonePickerValue(value),reason);
+    if(changed)options.onChange?.(clonePickerValue(value),reason);
     if(!disposed&&token===revision&&close)field?.close(true);
   }
   const context:PickerContext<Options,Value>={options:()=>options,value:()=>clonePickerValue(value),publish,refresh,close:()=>field?.close(true)};

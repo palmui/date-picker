@@ -134,7 +134,14 @@ function configuration():EditableConfig<NativeDatePickerFieldOptions,CalendarSel
    return {sync,focus:calendar.focus,destroy(){try{calendar.destroy();}finally{try{time.destroy();}finally{root.remove();}}}};
  }
  return {
-   normalize(value,props){return normalizeCalendarSelection(value,mode(props));},
+   normalize(value,props){
+     const selection=normalizeCalendarSelection(value,mode(props));
+     if(kind(props)==='calendar')return new CalendarSelectionController(definedPickerOptions(calendarSettings(props)),selection).value;
+     const date=dateValue(selection);
+     const normalized=new DatePickerController(definedPickerOptions(dateSettings(props)),date).value;
+     if(kind(props)==='calendar-time')new CalendarSelectionController(definedPickerOptions({...calendarSettings(props),mode:'single'}),normalized);
+     return normalized;
+   },
    presentation(props,value){
      const o=props.options??{},isCalendar=kind(props)==='calendar',settings=isCalendar?calendarSettings(props):dateSettings(props),selected=dateValue(value),ru=russian(o.locale),fmt=format(props);
      const twoMonths=isCalendar&&mode(props)==='range'&&o.months===2,withPresets=isCalendar&&Boolean(presets(props).length);
@@ -158,7 +165,13 @@ function configuration():EditableConfig<NativeDatePickerFieldOptions,CalendarSel
      if(!text)return null;
      const parsed=parseDateText(text,format(props),props.options?.enableTime,dateValue(current));
      if(parsed===undefined||parsed===null)return undefined;
-     try{return normalizeDate(props,parsed);}catch(error){if(error instanceof RangeError)return undefined;throw error;}
+     try{
+       const normalized=normalizeDate(props,parsed);
+       if(!normalized||normalized.getFullYear()!==parsed.getFullYear()||normalized.getMonth()!==parsed.getMonth()||normalized.getDate()!==parsed.getDate())return undefined;
+       if(props.options?.enableTime&&(normalized.getHours()!==parsed.getHours()||normalized.getMinutes()!==parsed.getMinutes()))return undefined;
+       if(kind(props)==='calendar-time'&&validSelection(props,normalized)===undefined)return undefined;
+       return normalized;
+     }catch(error){if(error instanceof RangeError)return undefined;throw error;}
    },
    panel(content,context){
      let active:EditablePanel|undefined,view:ReturnType<typeof kind>|undefined,disposed=false;

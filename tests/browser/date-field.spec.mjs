@@ -30,3 +30,23 @@ test('form reset discards range confirmation draft and restores committed date m
  expect(await page.evaluate(()=>Object.fromEntries(new FormData(document.querySelector('#form'))))).toEqual({date:'2026-07-14',range:''});
  expect(await page.evaluate(()=>window.api.events.slice(-2))).toEqual([['2026-07-14','reset'],[null,null,'reset']]);
 });
+
+test('closed fields normalize external dates and reject unavailable calendar selections',async({page})=>{
+ const result=await page.evaluate(()=>{
+   const {date,range,now}=window.api;
+   const min=new Date(2026,6,20);
+   date.update({value:new Date(2026,6,1),options:{view:'wheel',minDate:min,now}});
+   let rejected=false;
+   try{range.update({value:{start:new Date(2026,6,10),end:new Date(2026,6,12)},options:{view:'calendar',mode:'range',minDate:min}});}catch(error){rejected=error instanceof RangeError;}
+   const data=new FormData(document.querySelector('#form'));
+   return {date:data.get('date'),range:data.get('range'),rejected,events:window.api.events};
+ });
+ expect(result).toEqual({date:'2026-07-20',range:'',rejected:true,events:[]});
+});
+test('typed wheel dates cannot silently clamp outside the configured bounds',async({page})=>{
+ await page.evaluate(()=>window.api.date.update({options:{view:'wheel',minDate:new Date(2026,6,10)}}));
+ const input=page.getByRole('combobox',{name:'Date'});
+ await input.fill('2026-07-01');await input.press('Enter');
+ await expect(input).toHaveAttribute('aria-invalid','true');
+ expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('date'))).toBe('2026-07-14');
+});

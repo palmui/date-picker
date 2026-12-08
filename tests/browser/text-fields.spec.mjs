@@ -30,3 +30,20 @@ test('native form reset restores time and period baseline, validation, and hidde
  await page.evaluate(()=>{window.api.period.update({value:'2026-11',options:{locale:'en',precision:'month',inline:true}});document.querySelector('#form').reset()});
  await expect.poll(()=>page.evaluate(()=>window.api.period.value)).toBe('2026-07');
 });
+
+test('external values obey time step and period bounds before a panel is opened',async({page})=>{
+ const result=await page.evaluate(()=>{
+   const {time,period}=window.api;
+   time.update({value:'09:31'});
+   let rejected=false;
+   try{period.update({value:'2027-01'});}catch(error){rejected=error instanceof RangeError;}
+   const data=new FormData(document.querySelector('#form'));
+   return {time:time.value,period:period.value,formTime:data.get('time'),formPeriod:data.get('period'),rejected,events:window.api.events};
+ });
+ expect(result).toEqual({time:'09:30',period:'2026-07',formTime:'09:30',formPeriod:'2026-07',rejected:true,events:[]});
+});
+test('committing the same valid value does not emit a duplicate change',async({page})=>{
+ const input=page.getByRole('combobox',{name:'Time'});
+ await input.fill('09:30');await input.press('Enter');
+ expect(await page.evaluate(()=>window.api.events)).toEqual([]);
+});

@@ -51,3 +51,5 @@ Native editable fields restore their initial value on form reset, discard pendin
 [date picker](https://github.com/palmui/palmui.github.io/blob/main/docs/components/date-picker.md). [Vue adapter](https://github.com/palmui/vue/tree/main/packages/date-picker). The gallery uses pinned dependencies; its examples are not a complete reference for every source revision.
 
 MIT — [license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md).
+
+External values are validated before form serialization, including while a popup is closed. Wheel date/time values follow the engine's normalization rules; unavailable calendar/period selections are rejected. Typed out-of-bounds dates are rejected rather than silently clamped.

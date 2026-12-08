@@ -7,13 +7,16 @@ import type { TimePickerProps, TimePickerOptions, PeriodPickerProps, PeriodPicke
 export interface NativeTimePickerFieldOptions extends TimePickerProps,NativePickerValueOptions<string|null>{}
 export interface NativePeriodPickerFieldOptions extends PeriodPickerProps,NativePickerValueOptions<string|null>{}
 const russian=(locale?:string)=>/^ru(?:-|$)/i.test(locale??'');
-const nullable=(value:string|null|undefined)=>value??null;
 function timeSettings(props:NativeTimePickerFieldOptions):TimePickerOptions{
   const o=props.options??{};
   return {...(russian(o.locale)?{pickerLabel:'Выбор времени',nowLabel:'Сейчас',clearLabel:'Очистить время',hourLabel:'Часы',minuteLabel:'Минуты'}:{}),...o,inline:true,clearable:Boolean(o.inline&&o.clearable)};
 }
 const timeConfig:EditableConfig<NativeTimePickerFieldOptions,string|null>={
- normalize:nullable,
+ normalize(value,props){
+   const settings=definedPickerOptions(timeSettings(props));
+   if(value==null||value===''){normalizeTimeValue('00:00',settings);return null;}
+   return normalizeTimeValue(value,settings);
+ },
  presentation(props,value){
   const o=props.options??{},settings=timeSettings(props),ru=russian(o.locale),step=Math.trunc(o.minuteStep??1);
   const hint=step>=2&&step<=30?(ru?'Шаг выбора минут — '+step+' мин.':'Minute step: '+step+' min.'):undefined;
@@ -40,7 +43,16 @@ function periodSettings(props:NativePeriodPickerFieldOptions):PeriodPickerOption
  return {...(russian(o.locale)?{pickerLabel:precision==='month'?'Выбор месяца':'Выбор года',previousLabel:'Предыдущие годы',nextLabel:'Следующие годы',previousYearLabel:'Предыдущий год',nextYearLabel:'Следующий год',clearLabel:'Очистить период'}:{}),...o,precision,inline:true,clearable:Boolean(o.inline&&o.clearable)};
 }
 const periodConfig:EditableConfig<NativePeriodPickerFieldOptions,string|null>={
- normalize(value,props){return value?parsePeriodValue(value,props.options?.precision??'month'):null;},
+ normalize(value,props){
+   const settings=periodSettings(props),precision=settings.precision??'month';
+   const min=settings.min==null?null:parsePeriodValue(settings.min,precision);
+   const max=settings.max==null?null:parsePeriodValue(settings.max,precision);
+   if((settings.min!=null&&!min)||(settings.max!=null&&!max)||(min&&max&&min>max))throw new RangeError('Invalid period bounds');
+   if(value==null||value==='')return null;
+   const parsed=parsePeriodValue(value,precision);
+   if(!parsed||(min&&parsed<min)||(max&&parsed>max))throw new RangeError('Period is invalid or outside the selectable bounds');
+   return parsed;
+ },
  presentation(props,value){
    const o=props.options??{},settings=periodSettings(props),precision=settings.precision??'month';
    return {...props,value:value??'',formValue:value??'',inline:o.inline,disabled:o.disabled,readonly:o.readOnly,clearable:o.clearable,
