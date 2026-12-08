@@ -282,3 +282,38 @@ test('native editable fields rebind submit and reset after moving between form t
  });
  expect(result).toEqual({submissions:['10:15'],committed:'10:15',unaffected:'10:15',reset:'09:30',serialized:'09:30',events:[['10:15','input'],['09:30','reset']]});
 });
+
+
+test('deferred native reset preserves newer external values and text edits',async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const {mountTimePickerField}=await import('../../dist/index.js');
+  const form=document.createElement('form');document.body.append(form);
+  const changes=[];
+  const field=mountTimePickerField(form,{name:'time',value:'09:30',onChange:(value,reason)=>changes.push([value,reason])});
+  const input=field.element.querySelector('input[type=text]');
+  const tick=()=>new Promise(resolve=>setTimeout(resolve,30));
+  const read=()=>[field.value,input.value,new FormData(form).get('time')];
+  const edit=text=>{input.value=text;input.dispatchEvent(new Event('input',{bubbles:true}));};
+  try{
+   field.update({value:'10:00'});
+   form.reset();field.update({value:'11:00'});
+   await tick();const afterUpdate=read();
+   form.addEventListener('reset',()=>field.update({value:'12:00'}),{once:true});
+   form.reset();await tick();const duringReset=read();
+   form.reset();edit('13:15');await tick();const afterEdit=read();
+   input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+   const committed=read();
+   form.reset();form.addEventListener('reset',event=>event.preventDefault(),{once:true});form.reset();
+   await tick();const resetThenCanceled=read();
+   return {afterUpdate,duringReset,afterEdit,committed,resetThenCanceled,changes};
+  }finally{field.destroy();form.remove();}
+ });
+ expect(result).toEqual({
+  afterUpdate:['11:00','11:00','11:00'],
+  duringReset:['12:00','12:00','12:00'],
+  afterEdit:['12:00','13:15','12:00'],
+  committed:['13:15','13:15','13:15'],
+  resetThenCanceled:['09:30','09:30','09:30'],
+  changes:[['13:15','input'],['09:30','reset']],
+ });
+});

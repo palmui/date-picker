@@ -1,4 +1,3 @@
-import { listenFormReset } from '@palmui/core';
 import { pickerSelectionKey } from './model.js';
 import { isDateObject, snapshotPickerProps } from './snapshot.js';
 import type { CalendarSelectionValue, DatePickerChangeReason, CalendarChangeReason } from '@shelamkoff/date-picker';
@@ -58,7 +57,7 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
 ):EditablePickerBinding<Options,Value>{
   let options=snapshotPickerProps(initial),value=clonePickerValue(config.normalize(initial.value,options)),panel:EditablePanel|undefined,field:PickerFieldBinding|undefined,disposed=false;
   const baseline=clonePickerValue(value);
-  let revision=0;
+  let revision=0,resetEpoch=0;
   let presentation=config.presentation(options,value);
   function refresh(){
     if(disposed)return;
@@ -85,6 +84,7 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
       fieldAttempted=true;field?.update(nextPresentation);
       if(disposed||revision!==token)return;
       presentation=nextPresentation;
+      resetEpoch++;
       return token;
     }catch(cause){
       if(!disposed&&revision===token){
@@ -151,19 +151,48 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
     control.reset();control.close();
     if(!disposed&&token===revision&&changed)options.onChange?.(clonePickerValue(value),'reset');
   };
+  // A native reset is cancelable and its default action runs after event
+  // dispatch. Capture the current epoch and owner before deferring it.
+  function listenReset(root:Node):()=>void{
+    const tasks=new Set<ReturnType<typeof setTimeout>>();
+    function onReset(event:Event){
+      const owner=resolveOwner();
+      if(disposed||!owner||event.target!==owner||control.element.getRootNode()!==root)return;
+      const epoch=resetEpoch;
+      const task=setTimeout(()=>{
+        tasks.delete(task);
+        if(disposed||event.defaultPrevented||resolveOwner()!==owner||control.element.getRootNode()!==root)return;
+        // A subsequent update or input event supersedes this deferred reset.
+        // Reconcile visible text if the native default action overwrote it.
+        if(resetEpoch!==epoch){control.update({});return;}
+        resetForm();
+      },0);
+      tasks.add(task);
+    }
+    root.addEventListener('reset',onReset,true);
+    return ()=>{
+      root.removeEventListener('reset',onReset,true);
+      for(const task of tasks)clearTimeout(task);
+      tasks.clear();
+    };
+  }
   let releaseReset:(()=>void)|undefined,resetRoot:Node|undefined;
   function refreshFormOwner(){
     if(disposed)return;
     control.refreshFormOwner();
     const next=control.element.getRootNode();
     if(next===resetRoot)return;
-    const release=listenFormReset(control.element,resetForm,resolveOwner);
+    const release=listenReset(next);
     releaseReset?.();releaseReset=release;resetRoot=next;
   }
   const ownerEvents=['focusin','pointerdown','input'] as const;
+  function onOwnerEvent(event:Event){
+    refreshFormOwner();
+    if(event.type==='input'&&event.target===control.input)resetEpoch++;
+  }
   try{
     refreshFormOwner();
-    for(const event of ownerEvents)control.element.addEventListener(event,refreshFormOwner,true);
+    for(const event of ownerEvents)control.element.addEventListener(event,onOwnerEvent,true);
   }catch(error){releaseReset?.();control.destroy();throw error;}
   return {element:control.element,get value(){return clonePickerValue(value);},get open(){return control.open;},
     refreshFormOwner,show(){refreshFormOwner();control.show();},close:()=>control.close(),focus(){refreshFormOwner();control.focus();},update(patch){
@@ -173,7 +202,7 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
     const normalized=clonePickerValue(config.normalize('value'in patch?patch.value:value,next));
     if(!disposed&&revision===beforeRevision)apply(next,normalized);
   },destroy(){if(disposed)return;disposed=true;revision++;
-    for(const event of ownerEvents)control.element.removeEventListener(event,refreshFormOwner,true);
+    for(const event of ownerEvents)control.element.removeEventListener(event,onOwnerEvent,true);
     try{releaseReset?.();}finally{releaseReset=undefined;resetRoot=undefined;try{control.destroy();}finally{panel=undefined;}}
   }};
 }

@@ -59,3 +59,5 @@ The `resolveDatePickerFieldPresentation`, `resolveCalendarDatePickerFieldPresent
 The `disabledDate` constraint requires `view: 'calendar'` (including calendar plus time), or a calendar range/multiple selection. Wheel-only editable fields reject this option rather than silently accepting dates the application intended to disable.
 
 Native editable bindings rebind form listeners on user interaction and explicit updates. After moving a mounted field (or its ancestor) to another document/shadow tree, call `refreshFormOwner()` before an immediate programmatic submit or reset without user interaction. This mirrors the standalone engine's editable binding.
+
+Form reset reconciliation runs after the cancelable native reset event and its default action. A newer successful update or text edit supersedes an older pending reset. Canceled resets do not change the picker model.
