@@ -58,6 +58,13 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   let options=snapshotPickerProps(initial),value=clonePickerValue(config.normalize(initial.value,options)),panel:EditablePanel|undefined,field:PickerFieldBinding|undefined,disposed=false;
   const baseline=clonePickerValue(value);
   let revision=0,resetEpoch=0;
+  const resetTasks=new Map<ReturnType<typeof setTimeout>,{event:Event;settle:()=>void}>();
+  function flushResets(){
+    for(const [task,pending] of [...resetTasks]){
+      if(pending.event.eventPhase!==0||!resetTasks.delete(task))continue;
+      clearTimeout(task);pending.settle();
+    }
+  }
   let presentation=config.presentation(options,value);
   function refresh(){
     if(disposed)return;
@@ -116,6 +123,7 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   const context:PickerContext<Options,Value>={options:()=>options,value:()=>clonePickerValue(value),publish,refresh,close:()=>field?.close(true)};
   field=mountPickerField(host,{
     ...presentation,
+    beforeCommit:flushResets,
     submit(text){const next=config.parse(text,options,value);if(next===undefined)return false;publish(next,text?'input':'clear');return true;},
     mountPanel(content){const mounted=config.panel(content,context);panel=mounted;try{mounted.sync();}catch(cause){panel=undefined;mounted.destroy();throw cause;}return {focus:()=>mounted.focus(),destroy(){if(panel===mounted)panel=undefined;mounted.destroy();}};},
     onOpenChange(){config.resetDraft?.();}
@@ -154,26 +162,31 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   // A native reset is cancelable and its default action runs after event
   // dispatch. Capture the current epoch and owner before deferring it.
   function listenReset(root:Node):()=>void{
-    const tasks=new Set<ReturnType<typeof setTimeout>>();
     function onReset(event:Event){
       const owner=resolveOwner();
       if(disposed||!owner||event.target!==owner||control.element.getRootNode()!==root)return;
       const epoch=resetEpoch;
-      const task=setTimeout(()=>{
-        tasks.delete(task);
-        if(disposed||event.defaultPrevented||resolveOwner()!==owner||control.element.getRootNode()!==root)return;
-        // A subsequent update or input event supersedes this deferred reset.
-        // Reconcile visible text if the native default action overwrote it.
-        if(resetEpoch!==epoch){control.update({});return;}
+      // The browser validates before dispatching submit. Native reset does
+      // not remove custom validity, so allow a later requestSubmit to reach
+      // the reconciliation hook. Restore the error for a canceled reset.
+      if(control.input.validity.customError)control.input.setCustomValidity('');
+      const settle=()=>{
+        if(disposed)return;
+        if(event.defaultPrevented||resolveOwner()!==owner||control.element.getRootNode()!==root||resetEpoch!==epoch){
+          control.update({});return;
+        }
         resetForm();
-      },0);
-      tasks.add(task);
+      };
+      const task=setTimeout(()=>{resetTasks.delete(task);settle();},0);
+      resetTasks.set(task,{event,settle});
     }
     root.addEventListener('reset',onReset,true);
     return ()=>{
       root.removeEventListener('reset',onReset,true);
-      for(const task of tasks)clearTimeout(task);
-      tasks.clear();
+      const hadPending=resetTasks.size>0;
+      for(const task of resetTasks.keys())clearTimeout(task);
+      resetTasks.clear();
+      if(hadPending&&!disposed)control.update({});
     };
   }
   let releaseReset:(()=>void)|undefined,resetRoot:Node|undefined;

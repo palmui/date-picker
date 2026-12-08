@@ -27,6 +27,8 @@ export interface PickerFieldPresentation extends PickerFieldProps {
 export interface PickerFieldPanel {focus():void;destroy():void}
 export interface PickerFieldOptions extends PickerFieldPresentation {
   submit(text:string):boolean;
+  /** Reconcile completed native form actions before accepting a draft. */
+  beforeCommit?:()=>void;
   mountPanel(content:HTMLElement):PickerFieldPanel;
   onOpenChange?:((open:boolean)=>void)|undefined;
 }
@@ -125,6 +127,7 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
   function reset(){draft=options.value;dirty=false;invalid=false;display();}
   function focus(){if(disposed)return;bindSubmitRoot();if(options.inline)panel?.focus();else if(input.isConnected)input.focus({preventScroll:true});}
   function commit(){
+    if(!disposed)options.beforeCommit?.();
     if(!dirty||options.disabled||options.readonly||disposed||committing)return !invalid;
     committing=true;
     try{
@@ -160,9 +163,17 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
   }
   // requestSubmit() does not blur the focused input. Commit before the
   // form's submit listeners/default action can read the hidden form values.
+  function formOwner(){
+    if(!options.inline)return input.form;
+    if(options.form===undefined)return root.closest('form');
+    const tree=root.getRootNode();
+    const owner='getElementById'in tree?(tree as Document|ShadowRoot).getElementById(options.form):null;
+    return owner?.tagName==='FORM'?owner:null;
+  }
   function onFormSubmit(event:Event){
-    if(event.defaultPrevented||disposed||options.inline||options.disabled||options.readonly||!dirty||event.target!==input.form)return;
+    if(event.defaultPrevented||disposed||event.target!==formOwner())return;
     try{
+      if(options.inline){options.beforeCommit?.();return;}
       if(!commit()){event.preventDefault();input.reportValidity();}
     }catch(error){event.preventDefault();throw error;}
   }

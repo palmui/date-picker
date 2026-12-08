@@ -338,3 +338,40 @@ test('editable keyboard actions respect IME composition and canceled events',asy
  expect(result).toEqual({afterCanceledEnter:draft,afterComposition:draft,afterCanceledEscape:draft,
   committed:[20,'2026-07-20','2026-07-20',false],events:[['2026-07-20','input']]});
 });
+
+
+test('immediate requestSubmit reconciles completed resets for text and inline fields',async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const {mountTimePickerField}=await import('../../dist/index.js');
+  const host=document.createElement('div');document.body.append(host);
+  const form=document.createElement('form');host.attachShadow({mode:'closed'}).append(form);
+  const changes=[];
+  const field=mountTimePickerField(form,{name:'time',value:'09:30',onChange:(value,reason)=>changes.push([value,reason])});
+  const inline=mountTimePickerField(form,{name:'inline',value:'11:00',options:{inline:true}});
+  const input=field.element.querySelector('input[type=text]');
+  const submissions=[];
+  form.addEventListener('submit',event=>{
+   if(!event.defaultPrevented)submissions.push([field.value,inline.value,...new FormData(form).values()]);
+   event.preventDefault();
+  });
+  const edit=text=>{input.value=text;input.dispatchEvent(new Event('input',{bubbles:true}));};
+  const invalid=()=>{edit('bad');input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));};
+  try{
+   field.update({value:'10:00'});inline.update({value:'15:00'});
+   edit('10:45');form.reset();form.requestSubmit();
+   field.update({value:'11:00'});inline.update({value:'16:00'});
+   invalid();form.reset();form.requestSubmit();
+   field.update({value:'12:00'});invalid();
+   form.addEventListener('reset',event=>event.preventDefault(),{once:true});
+   form.reset();form.requestSubmit();
+   const canceled=[field.value,input.value,input.validity.valid];
+   form.reset();field.update({value:'13:00'});form.requestSubmit();
+   await new Promise(resolve=>setTimeout(resolve,30));
+   return {submissions,canceled,final:[field.value,input.value],changes};
+  }finally{field.destroy();inline.destroy();host.remove();}
+ });
+ expect(result).toEqual({
+  submissions:[['09:30','11:00','09:30','11:00'],['09:30','11:00','09:30','11:00'],['13:00','11:00','13:00','11:00']],
+  canceled:['12:00','bad',false],final:['13:00','13:00'],changes:[['09:30','reset'],['09:30','reset']],
+ });
+});
