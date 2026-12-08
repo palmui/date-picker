@@ -150,3 +150,26 @@ test('date fields accept real Dates from another window without losing the selec
  });
  expect(result).toEqual({value:23,form:'2026-07-23'});
 });
+
+test('form reset resolves external owners in the field shadow tree, including inline pickers',async({page})=>{
+ const result=await page.evaluate(async()=>{
+   const {mountTimePickerField}=await import('../../dist/index.js');
+   const outside=document.createElement('form');outside.id='shadow-form-owner';document.body.append(outside);
+   const host=document.createElement('div');document.body.append(host);
+   const shadow=host.attachShadow({mode:'open'});
+   const form=document.createElement('form');form.id=outside.id;
+   const mount=document.createElement('div');shadow.append(form,mount);
+   const events=[];
+   const time=mountTimePickerField(mount,{name:'time',form:form.id,value:'09:30',options:{minuteStep:15},onChange:(value,reason)=>events.push(['time',value,reason])});
+   const inline=mountTimePickerField(mount,{name:'inline',form:form.id,value:'11:00',options:{inline:true},onChange:(value,reason)=>events.push(['inline',value,reason])});
+   try{
+     time.update({value:'10:15'});inline.update({value:'12:00'});
+     const values=()=>Object.fromEntries(new FormData(form));
+     outside.reset();await new Promise(resolve=>setTimeout(resolve,30));
+     const before=values();
+     form.reset();await new Promise(resolve=>setTimeout(resolve,30));
+     return {before,after:values(),events,outer:Object.fromEntries(new FormData(outside))};
+   }finally{time.destroy();inline.destroy();host.remove();outside.remove();}
+ });
+ expect(result).toEqual({before:{time:'10:15',inline:'12:00'},after:{time:'09:30',inline:'11:00'},events:[['time','09:30','reset'],['inline','11:00','reset']],outer:{}});
+});

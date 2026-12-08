@@ -123,7 +123,11 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   // whose editable input is not attached to the document.
   const resolveOwner=()=>{
     if(options.form!==undefined){
-      const owner=control.element.ownerDocument.getElementById(options.form);
+      // Form-associated elements resolve IDs within their own tree scope,
+      // not across the document/shadow boundary. Match that native rule even
+      // for inline pickers that have no connected visible input.
+      const root=control.element.getRootNode();
+      const owner='getElementById' in root?(root as Document|ShadowRoot).getElementById(options.form):null;
       return owner?.tagName==='FORM'?owner as HTMLFormElement:null;
     }
     return control.element.closest('form');
