@@ -1,11 +1,11 @@
-import { CalendarDatePicker, CalendarSelectionController, DatePicker, DatePickerController, TimePicker, formatTimeValue, type CalendarSelectionValue, type CalendarSelectionMode, type CalendarChangeReason, type DatePickerChangeReason } from '@shelamkoff/date-picker';
-import { dateTextPlaceholder, formatDateText, formatSelectionText, parseDateText, parseSelectionText, resolveDateFormat } from '@shelamkoff/date-picker/core';
+import { CalendarDatePicker, CalendarSelectionController, DatePicker, DatePickerController, type DatePickerWidgetOptions, type CalendarSelectionValue, type CalendarSelectionMode, type CalendarChangeReason, type DatePickerChangeReason } from '@shelamkoff/date-picker';
+import { dateTextPlaceholder, formatDateText, formatSelectionText, parseDateText, parseSelectionText, resolveDateFormat, exactLocalDateTimes, dayInterval, normalizeBounds } from '@shelamkoff/date-picker/core';
 import { normalizeCalendarSelection, calendarFormValue, inclusiveRangeDays, definedPickerOptions, pickerSelectionKey } from './model.js';
 import { defaultDateRangePresets } from './range-presets.js';
 import { pickerIcon } from './icons.js';
 import { createWidgetSlot } from './widget-slot.js';
 import { mountEditablePicker, type NativePickerValueOptions, type EditableConfig, type EditablePanel, type PickerContext } from './editable.js';
-import type { DatePickerProps, CalendarPickerOptions, DateTimePickerOptions, TimePickerOptions, DateRangePreset } from './types.js';
+import type { DatePickerProps, CalendarPickerOptions, DateTimePickerOptions, PickerOptional, DateRangePreset } from './types.js';
 
 export interface NativeDatePickerFieldOptions extends DatePickerProps<CalendarSelectionMode>,NativePickerValueOptions<CalendarSelectionValue>{}
 type Context=PickerContext<NativeDatePickerFieldOptions,CalendarSelectionValue>;
@@ -40,6 +40,41 @@ function validSelection(props:NativeDatePickerFieldOptions,value:CalendarSelecti
 function dateValue(value:CalendarSelectionValue):Date|null{return value instanceof Date?value:null;}
 function normalizeDate(props:NativeDatePickerFieldOptions,value:Date):Date|null{
  return new DatePickerController(definedPickerOptions(dateSettings(props)),value).value;
+}
+type CalendarTimeSettings=PickerOptional<Omit<DatePickerWidgetOptions,'value'|'onChange'>>;
+function sameDay(a:Date,b:Date){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();}
+function dayBounds(props:NativeDatePickerFieldOptions,day:Date){
+ const o=props.options??{},bounds=normalizeBounds(o.minDate,o.maxDate,true);
+ const interval=dayInterval(day.getFullYear(),day.getMonth()+1,day.getDate(),true);
+ if(!interval)return null;
+ const minDate=bounds.min&&bounds.min>interval[0]?bounds.min:interval[0];
+ const maxDate=bounds.max&&bounds.max<interval[1]?bounds.max:interval[1];
+ return minDate<=maxDate?{minDate,maxDate}:null;
+}
+/** Preserve the selected occurrence of an autumn clock fold whenever possible. */
+function occurrence(day:Date,hour:number,minute:number,reference:Date|null,bounds:{minDate:Date;maxDate:Date}){
+ const candidates=exactLocalDateTimes(day.getFullYear(),day.getMonth()+1,day.getDate(),hour,minute)
+   .filter(date=>date>=bounds.minDate&&date<=bounds.maxDate);
+ if(reference&&sameDay(day,reference)){
+   const instant=reference.getTime()+((hour-reference.getHours())*60+minute-reference.getMinutes())*60_000-reference.getSeconds()*1000-reference.getMilliseconds();
+   const preserved=candidates.find(date=>date.getTime()===instant);if(preserved)return preserved;
+ }
+ return candidates.find(date=>reference&&date.getTimezoneOffset()===reference.getTimezoneOffset())??candidates[0];
+}
+function combineDateTime(props:NativeDatePickerFieldOptions,day:Date,reference:Date|null):Date|null{
+ const bounds=dayBounds(props,day);if(!bounds)return null;
+ const requested=reference?reference.getHours()*60+reference.getMinutes():0;
+ let selected:Date|undefined;
+ // A selected day may not contain the old wall-clock minute (spring gap).
+ // Search the closest real minute, then apply the engine's minute grid.
+ for(let distance=0;distance<1440&&!selected;distance++){
+   for(const minute of distance?[requested-distance,requested+distance]:[requested]){
+     if(minute<0||minute>=1440)continue;
+     selected=occurrence(day,Math.floor(minute/60),minute%60,reference,bounds);
+     if(selected)break;
+   }
+ }
+ return selected?new DatePickerController(definedPickerOptions({...dateSettings(props),...bounds,enableTime:true}),selected).value:null;
 }
 function make<K extends keyof HTMLElementTagNameMap>(document:Document,tag:K,cls=''):HTMLElementTagNameMap[K]{const element=document.createElement(tag);element.className=cls;return element;}
 function button(document:Document,classes:string){const element=make(document,'button',classes);element.type='button';return element;}
@@ -109,27 +144,30 @@ function configuration():EditableConfig<NativeDatePickerFieldOptions,CalendarSel
  }
  function calendarTimePanel(content:HTMLElement,context:Context):EditablePanel{
    const document=content.ownerDocument,root=make(document,'div','palm-ui-date-picker__calendar-time'),calendarHost=make(document,'div'),timeHost=make(document,'div','palm-ui-date-picker__calendar-time-wheels');root.append(calendarHost,timeHost);content.append(root);
-   function emit(value:Date,reason:DatePickerChangeReason){if(!locked(context.options()))context.publish(normalizeDate(context.options(),value),reason);}
    const calendar=createWidgetSlot<CalendarSelectionValue,CalendarPickerOptions,CalendarChangeReason>(calendarHost,(element,settings)=>new CalendarDatePicker(element,settings),(selected,reason)=>{
-     if(locked(context.options()))return;
-     if(selected===null){context.publish(null,'clear',!context.options().options?.inline);return;}
+     const props=context.options();if(locked(props))return;
+     if(selected===null){context.publish(null,'clear',!props.options?.inline);return;}
      if(!(selected instanceof Date))return;
-     const before=dateValue(context.value()),next=new Date(selected);
-     if(before)next.setHours(before.getHours(),before.getMinutes(),0,0);
-     emit(next,reason==='today'?'now':'select');
+     const next=combineDateTime(props,selected,dateValue(context.value()));
+     if(next)context.publish(next,reason==='today'?'now':'select');
    });
-   const time=createWidgetSlot<string|null,TimePickerOptions,DatePickerChangeReason>(timeHost,(element,settings)=>new TimePicker(element,settings),(selected,reason)=>{
-     if(!selected||locked(context.options()))return;
-     const [hour,minute]=selected.split(':').map(Number),value=dateValue(context.value())??context.options().options?.now?.()??new Date(),next=new Date(value);
-     next.setHours(hour!,minute!,0,0);emit(next,reason);
+   // The time columns must operate on the selected civil day, not the
+   // standalone time picker's fixed reference date. Keep the actual instant.
+   const time=createWidgetSlot<Date|null,CalendarTimeSettings,DatePickerChangeReason>(timeHost,(element,settings)=>new DatePicker(element,settings),(selected,reason)=>{
+     if(selected&&!locked(context.options()))context.publish(selected,reason);
    });
    function sync(){
-     const props=context.options(),settings=dateSettings(props),value=dateValue(context.value()),day=(date:Date)=>date.getFullYear()+'/'+date.getMonth()+'/'+date.getDate(),active=value?day(value):'';
-     calendar.sync({...calendarSettings(props),mode:'single',months:1,presets:false,confirm:false,pickerLabel:settings.pickerLabel,clearable:settings.clearable},value);
-     time.sync({inline:true,locale:settings.locale,disabled:locked(props),minuteStep:settings.minuteStep,visibleRows:settings.visibleRows,loop:settings.loop,hourLabel:settings.hourLabel,minuteLabel:settings.minuteLabel,
-       minTime:settings.minDate&&day(settings.minDate)===active?formatTimeValue(settings.minDate):null,
-       maxTime:settings.maxDate&&day(settings.maxDate)===active?formatTimeValue(settings.maxDate):null,
-       pickerLabel:russian(settings.locale)?'Выбор времени':'Time picker'},value?formatTimeValue(value):null);
+     const props=context.options(),settings=dateSettings(props),value=dateValue(context.value());
+     const seed=value??normalizeDate(props,settings.now?.()??new Date());
+     if(!seed)throw new RangeError('Calendar time picker requires a representable day');
+     const bounds=dayBounds(props,seed);
+     if(!bounds)throw new RangeError('Calendar day has no selectable time');
+     const calendarDate=value?dayInterval(value.getFullYear(),value.getMonth()+1,value.getDate(),false)?.[0]??null:null;
+     calendar.sync({...calendarSettings(props),mode:'single',months:1,presets:false,confirm:false,pickerLabel:settings.pickerLabel,clearable:settings.clearable},calendarDate);
+     time.sync({...bounds,inline:true,enableTime:true,timeOnly:true,pastYears:0,futureYears:0,
+       now:()=>new Date(seed),locale:settings.locale,disabled:locked(props)||(!value&&validSelection(props,seed)===undefined),
+       minuteStep:settings.minuteStep,visibleRows:settings.visibleRows,loop:settings.loop,hourLabel:settings.hourLabel,minuteLabel:settings.minuteLabel,
+       pickerLabel:russian(settings.locale)?'Выбор времени':'Time picker'},value);
    }
    return {sync,focus:calendar.focus,destroy(){try{calendar.destroy();}finally{try{time.destroy();}finally{root.remove();}}}};
  }
@@ -166,7 +204,9 @@ function configuration():EditableConfig<NativeDatePickerFieldOptions,CalendarSel
      const parsed=parseDateText(text,format(props),props.options?.enableTime,dateValue(current));
      if(parsed===undefined||parsed===null)return undefined;
      try{
-       const normalized=normalizeDate(props,parsed);
+       const bounds=props.options?.enableTime?dayBounds(props,parsed):null;
+       const resolved=bounds?occurrence(parsed,parsed.getHours(),parsed.getMinutes(),dateValue(current),bounds)??parsed:parsed;
+       const normalized=normalizeDate(props,resolved);
        if(!normalized||normalized.getFullYear()!==parsed.getFullYear()||normalized.getMonth()!==parsed.getMonth()||normalized.getDate()!==parsed.getDate())return undefined;
        if(props.options?.enableTime&&(normalized.getHours()!==parsed.getHours()||normalized.getMinutes()!==parsed.getMinutes()))return undefined;
        if(kind(props)==='calendar-time'&&validSelection(props,normalized)===undefined)return undefined;

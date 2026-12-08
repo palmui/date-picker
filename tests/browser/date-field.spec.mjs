@@ -77,3 +77,26 @@ test('a failing open wheel update rolls back the field, model and form',async({p
  await input.fill('2026-07-22');await input.press('Enter');
  expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('date'))).toBe('2026-07-22');
 });
+
+test('calendar time wheels and typed values preserve the later DST fold occurrence',async({browser})=>{
+ const context=await browser.newContext({timezoneId:'America/New_York'});
+ try{
+  const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+  await page.evaluate(()=>window.api.date.update({value:new Date('2024-11-03T06:30:00Z'),options:{view:'calendar',enableTime:true,locale:'en',inline:true,now:()=>new Date('2024-11-03T06:30:00Z')}}));
+  const minute=page.locator('.palm-ui-date-picker__calendar-time-wheels').getByRole('listbox',{name:'Minute',exact:true});
+  await minute.focus();await minute.press('ArrowDown');
+  await expect.poll(()=>page.evaluate(()=>window.api.date.value.toISOString())).toBe('2024-11-03T06:31:00.000Z');
+  await page.evaluate(()=>window.api.date.update({options:{view:'calendar',enableTime:true,locale:'en',inline:false}}));
+  const input=page.getByRole('combobox',{name:'Date'});await input.fill('2024-11-03T01:45');await input.press('Enter');
+  expect(await page.evaluate(()=>window.api.date.value.toISOString())).toBe('2024-11-03T06:45:00.000Z');
+ }finally{await context.close();}
+});
+test('calendar time columns do not offer a nonexistent DST hour',async({browser})=>{
+ const context=await browser.newContext({timezoneId:'America/New_York'});
+ try{
+  const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+  await page.evaluate(()=>window.api.date.update({value:new Date('2024-03-10T06:30:00Z'),options:{view:'calendar',enableTime:true,locale:'en',inline:true}}));
+  const hour=page.locator('.palm-ui-date-picker__calendar-time-wheels').getByRole('listbox',{name:'Hour',exact:true});
+  expect((await hour.getByRole('option').allTextContents()).map(Number)).not.toContain(2);
+ }finally{await context.close();}
+});
