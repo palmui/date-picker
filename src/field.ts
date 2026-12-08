@@ -208,9 +208,13 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
   return {element:root,input,get open(){return visible;},show,close,focus,reset,update(patch){
     if(disposed)return;
     const next={...options,...patch},inlineChanged=Boolean(next.inline)!==Boolean(options.inline),valueChanged=next.value!==options.value,alignChanged=next.align!==options.align;
+    const becameLocked=Boolean(next.disabled||next.readonly)&&!Boolean(options.disabled||options.readonly);
+    // Discard pending input before removing or disabling its editable control.
+    // Leaving an invalid draft visible in a read-only field would diverge
+    // from the committed form value, and could block validation when unlocked.
+    if(inlineChanged||becameLocked||valueChanged){draft=next.value;dirty=false;invalid=false;}
     if(inlineChanged){if(visible)close();else releasePanel();}
     options=next;bindSubmitRoot();
-    if(valueChanged){draft=options.value;dirty=false;invalid=false;}
     if(visible&&options.disabled)close();
     presentation();
     if(options.inline)mountPanel();else if(visible&&alignChanged)position();else positioner?.update();

@@ -56,3 +56,20 @@ test('submission follows external form ownership and releases its listener',asyn
  await page.evaluate(()=>{window.api.field.destroy();document.querySelector('#external').requestSubmit();});
  expect(await page.evaluate(()=>window.accepted)).toEqual(['2026-10-11',null]);
 });
+
+test('locking a field or switching to inline discards pending and invalid text',async({page})=>{
+ const input=page.getByRole('combobox',{name:'Date'});
+ await input.fill('broken');await input.press('Enter');await expect(input).toHaveAttribute('aria-invalid','true');
+ await page.evaluate(()=>window.api.field.update({readonly:true}));
+ await expect(input).toHaveValue('2026-07-14');await expect(input).not.toHaveAttribute('aria-invalid','true');
+ await page.evaluate(()=>window.api.field.update({readonly:false}));
+ expect(await input.evaluate(node=>node.validity.valid)).toBe(true);
+ await input.fill('2026-07-20');
+ await page.evaluate(()=>window.api.field.update({disabled:true}));
+ await expect(input).toHaveValue('2026-07-14');
+ await page.evaluate(()=>window.api.field.update({disabled:false}));
+ await input.fill('2026-07-21');
+ await page.evaluate(()=>{window.api.field.update({inline:true});window.api.field.update({inline:false});});
+ await expect(input).toHaveValue('2026-07-14');
+ expect(await page.evaluate(()=>({value:new FormData(document.querySelector('#form')).get('date'),events:window.api.events}))).toEqual({value:'2026-07-14',events:[]});
+});
