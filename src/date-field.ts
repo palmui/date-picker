@@ -206,12 +206,12 @@ function configuration(calendarOnly=false):EditableConfig<InternalOptions,Calend
        return valid;
      }
      if(!text)return null;
-     const parsed=parseDateText(text,format(props),props.options?.enableTime,dateValue(current));
-     if(parsed===undefined||parsed===null)return undefined;
      try{
-       const bounds=props.options?.enableTime?dayBounds(props,parsed):null;
-       const resolved=bounds?occurrence(parsed,parsed.getHours(),parsed.getMinutes(),dateValue(current),bounds)??parsed:parsed;
-       const normalized=normalizeDate(props,resolved);
+       const settings=dateSettings(props);
+       const bounds=settings.enableTime?normalizeBounds(settings.minDate,settings.maxDate,true):undefined;
+       const parsed=parseDateText(text,format(props),settings.enableTime,dateValue(current),bounds);
+       if(parsed===undefined)return undefined;
+       const normalized=normalizeDate(props,parsed);
        if(!normalized||normalized.getFullYear()!==parsed.getFullYear()||normalized.getMonth()!==parsed.getMonth()||normalized.getDate()!==parsed.getDate())return undefined;
        if(props.options?.enableTime&&(normalized.getHours()!==parsed.getHours()||normalized.getMinutes()!==parsed.getMinutes()))return undefined;
        if(kind(props)==='calendar-time'&&validSelection(props,normalized)===undefined)return undefined;

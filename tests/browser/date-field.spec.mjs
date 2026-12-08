@@ -173,3 +173,15 @@ test('form reset resolves external owners in the field shadow tree, including in
  });
  expect(result).toEqual({before:{time:'10:15',inline:'12:00'},after:{time:'09:30',inline:'11:00'},events:[['time','09:30','reset'],['inline','11:00','reset']],outer:{}});
 });
+
+test('native typed date-time uses the same bounded repeated-minute resolver as the engine',async({browser})=>{
+ const context=await browser.newContext({timezoneId:'America/New_York'});
+ try {
+  const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+  await page.evaluate(()=>window.api.date.update({value:null,options:{view:'wheel',enableTime:true,minDate:new Date('2024-11-03T06:00:00Z'),maxDate:new Date('2024-11-03T06:59:00Z')}}));
+  const input=page.getByRole('combobox',{name:'Date'});
+  await input.fill('2024-11-03T01:45');await input.press('Enter');
+  await expect(input).toHaveValue('2024-11-03T01:45');
+  expect(await page.evaluate(()=>({instant:window.api.date.value?.toISOString(),form:new FormData(document.querySelector('#form')).get('date')}))).toEqual({instant:'2024-11-03T06:45:00.000Z',form:'2024-11-03T01:45'});
+ }finally{await context.close();}
+});
