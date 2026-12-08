@@ -1,0 +1,12 @@
+import { parseCivilDate, formatCivilDate } from '@palmui/date-picker/civil';
+import { mountDatePickerField, resolveDatePickerFieldPresentation, type DatePickerValue, type DatePickerProps, type NativeDatePickerFieldOptions } from '@palmui/date-picker';
+declare const host: HTMLElement;
+const start = parseCivilDate('2026-07-14')!;
+const value: DatePickerValue<'range'> = { start, end: start };
+const props: DatePickerProps<'range'> = { options: { mode: 'range', view: 'calendar', rangeValidationBudget: 366 } };
+const options: NativeDatePickerFieldOptions = { ...props, value, onChange(selected, reason) { void selected; void reason; } };
+const binding = mountDatePickerField(host, options);
+binding.update({ value });
+binding.destroy();
+resolveDatePickerFieldPresentation(options);
+formatCivilDate(start);

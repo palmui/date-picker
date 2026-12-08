@@ -60,4 +60,13 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:browser
-      - run: npm pack --pack-destination "$RUNNER_TEMP"
+      - name: Verify the packed package in an isolated consumer
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/date-picker-consumer"
+          cp tests/consumer-smoke.mjs tests/consumer-types.mts "$RUNNER_TEMP/date-picker-consumer/"
+          cd "$RUNNER_TEMP/date-picker-consumer"
+          npm init -y >/dev/null
+          npm install --ignore-scripts --no-audit --no-fund --save-exact "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" "$RUNNER_TEMP/palmui-styles-0.1.0.tgz" "$RUNNER_TEMP/palmui-core-0.1.0.tgz" "$RUNNER_TEMP/palmui-popover-0.1.0.tgz" "$RUNNER_TEMP/shelamkoff-date-picker-0.2.0.tgz" "$RUNNER_TEMP/palmui-date-picker-0.1.0.tgz"
+          node consumer-smoke.mjs
+          node "$GITHUB_WORKSPACE/node_modules/typescript/bin/tsc" --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext consumer-types.mts
