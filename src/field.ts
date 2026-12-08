@@ -178,7 +178,7 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
   function onFocus(){bindSubmitRoot();editing=true;display();}
   function onBlur(){editing=false;display();}
   function onInputKey(event:KeyboardEvent){
-    if(event.isComposing||options.disabled)return;
+    if(event.defaultPrevented||event.isComposing||options.disabled)return;
     if(event.key==='ArrowDown'){event.preventDefault();show(true);}
     else if(event.key==='Enter'){event.preventDefault();if(dirty){if(commit())close();}else show(true);}
   }

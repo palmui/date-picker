@@ -317,3 +317,24 @@ test('deferred native reset preserves newer external values and text edits',asyn
   changes:[['13:15','input'],['09:30','reset']],
  });
 });
+
+
+test('editable keyboard actions respect IME composition and canceled events',async({page})=>{
+ const result=await page.evaluate(()=>{
+  const {date,events}=window.api;
+  const input=date.element.querySelector('input[type=text]');
+  const host=date.element.parentElement;
+  const read=()=>[date.value.getDate(),input.value,new FormData(document.querySelector('#form')).get('date'),date.open];
+  const press=(key,isComposing=false)=>input.dispatchEvent(new KeyboardEvent('keydown',{key,isComposing,bubbles:true,cancelable:true}));
+  const cancel=()=>host.addEventListener('keydown',event=>event.preventDefault(),{once:true,capture:true});
+  input.value='2026-07-20';input.dispatchEvent(new Event('input',{bubbles:true}));
+  cancel();press('Enter');const afterCanceledEnter=read();
+  press('Escape',true);const afterComposition=read();
+  cancel();press('Escape');const afterCanceledEscape=read();
+  press('Enter');const committed=read();
+  return {afterCanceledEnter,afterComposition,afterCanceledEscape,committed,events};
+ });
+ const draft=[14,'2026-07-20','2026-07-14',false];
+ expect(result).toEqual({afterCanceledEnter:draft,afterComposition:draft,afterCanceledEscape:draft,
+  committed:[20,'2026-07-20','2026-07-20',false],events:[['2026-07-20','input']]});
+});
