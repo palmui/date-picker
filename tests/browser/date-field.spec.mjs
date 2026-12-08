@@ -83,7 +83,7 @@ test('calendar time wheels and typed values preserve the later DST fold occurren
  try{
   const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
   await page.evaluate(()=>window.api.date.update({value:new Date('2024-11-03T06:30:00Z'),options:{view:'calendar',enableTime:true,locale:'en',inline:true,now:()=>new Date('2024-11-03T06:30:00Z')}}));
-  const minute=page.locator('.palm-ui-date-picker__calendar-time-wheels').getByRole('listbox',{name:'Minute',exact:true});
+  const minute=page.locator('.palm-ui-date-picker__calendar-time-wheels').getByRole('listbox',{name:'Minutes',exact:true});
   await minute.focus();await minute.press('ArrowDown');
   await expect.poll(()=>page.evaluate(()=>window.api.date.value.toISOString())).toBe('2024-11-03T06:31:00.000Z');
   await page.evaluate(()=>window.api.date.update({options:{view:'calendar',enableTime:true,locale:'en',inline:false}}));
@@ -96,7 +96,9 @@ test('calendar time columns do not offer a nonexistent DST hour',async({browser}
  try{
   const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
   await page.evaluate(()=>window.api.date.update({value:new Date('2024-03-10T06:30:00Z'),options:{view:'calendar',enableTime:true,locale:'en',inline:true}}));
-  const hour=page.locator('.palm-ui-date-picker__calendar-time-wheels').getByRole('listbox',{name:'Hour',exact:true});
-  expect((await hour.getByRole('option').allTextContents()).map(Number)).not.toContain(2);
+  const hour=page.locator('.palm-ui-date-picker__calendar-time-wheels').getByRole('listbox',{name:'Hours',exact:true});
+  await expect(hour).toBeVisible();
+  const hours=(await hour.getByRole('option').allTextContents()).map(Number);
+  expect(hours.length).toBeGreaterThan(0);expect(hours).toContain(1);expect(hours).not.toContain(2);
  }finally{await context.close();}
 });
