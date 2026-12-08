@@ -4,11 +4,13 @@ import { normalizeCalendarSelection, calendarFormValue, inclusiveRangeDays, defi
 import { defaultDateRangePresets } from './range-presets.js';
 import { pickerIcon } from './icons.js';
 import { createWidgetSlot } from './widget-slot.js';
-import { mountEditablePicker, type NativePickerValueOptions, type EditableConfig, type EditablePanel, type PickerContext } from './editable.js';
-import type { DatePickerProps, CalendarPickerOptions, DateTimePickerOptions, PickerOptional, DateRangePreset } from './types.js';
+import { mountEditablePicker, clonePickerValue, type EditablePickerBinding, type NativePickerValueOptions, type EditableConfig, type EditablePanel, type PickerContext } from './editable.js';
+import type { DatePickerProps, CalendarDatePickerProps, CalendarPickerOptions, DateTimePickerOptions, PickerOptional, DateRangePreset } from './types.js';
 
 export interface NativeDatePickerFieldOptions extends DatePickerProps<CalendarSelectionMode>,NativePickerValueOptions<CalendarSelectionValue>{}
-type Context=PickerContext<NativeDatePickerFieldOptions,CalendarSelectionValue>;
+export interface NativeCalendarDatePickerFieldOptions extends CalendarDatePickerProps,NativePickerValueOptions<CalendarSelectionValue>{}
+type InternalOptions=NativeDatePickerFieldOptions & {calendarFormatValue?: CalendarPickerOptions['formatValue']};
+type Context=PickerContext<InternalOptions,CalendarSelectionValue>;
 const russian=(locale?:string)=>/^ru(?:-|$)/i.test(locale??'');
 const mode=(props:NativeDatePickerFieldOptions)=>props.options?.mode??'single';
 function kind(props:NativeDatePickerFieldOptions){
@@ -82,7 +84,7 @@ function action(document:Document,variant:string){
  const element=button(document,'palm-ui-button palm-ui-button--'+variant+' palm-ui-button--sm'),label=make(document,'span','palm-ui-button__content');element.append(label);return {element,label};
 }
 
-function configuration():EditableConfig<NativeDatePickerFieldOptions,CalendarSelectionValue>{
+function configuration(calendarOnly=false):EditableConfig<InternalOptions,CalendarSelectionValue>{
  let draft:CalendarSelectionValue|undefined;
  function calendarPanel(content:HTMLElement,context:Context):EditablePanel{
    const document=content.ownerDocument,layout=make(document,'div','palm-ui-date-picker__range-layout'),presetList=make(document,'div','palm-ui-date-picker__presets');
@@ -99,7 +101,7 @@ function configuration():EditableConfig<NativeDatePickerFieldOptions,CalendarSel
      if(confirming(props)){const previous=draft;draft=value;try{context.refresh();}catch(cause){draft=previous;throw cause;}return;}
      const complete=mode(props)!=='range'||Boolean(value&&'end'in value&&value.end);
      const close=!props.options?.inline&&(reason==='clear'||(complete&&(props.options?.closeOnSelect??mode(props)!=='multiple')));
-     context.publish(value,reason==='today'&&mode(props)==='single'?'now':reason,close);
+     context.publish(value,reason==='today'&&mode(props)==='single'&&!calendarOnly?'now':reason,close);
    }
    const widget=createWidgetSlot<CalendarSelectionValue,CalendarPickerOptions,CalendarChangeReason>(host,(element,settings)=>new CalendarDatePicker(element,settings),select,(next,previous)=>next.mode!==previous.mode);
    function sync(){
@@ -187,7 +189,7 @@ function configuration():EditableConfig<NativeDatePickerFieldOptions,CalendarSel
      const datePlaceholder=dateTextPlaceholder(fmt,!isCalendar&&Boolean(o.enableTime));
      return {...props,value:isCalendar?formatSelectionText(value,fmt):selected?formatDateText(selected,fmt,o.enableTime):'',
        formValue:isCalendar?calendarFormValue(value):selected?formatDateText(selected,'iso',o.enableTime):'',
-       displayValue:selected&&mode(props)==='single'?o.formatValue?.(new Date(selected)):undefined,
+       displayValue:props.calendarFormatValue?props.calendarFormatValue(clonePickerValue(value),mode(props)):selected&&mode(props)==='single'?o.formatValue?.(new Date(selected)):undefined,
        id:o.triggerId??undefined,ariaLabel:o.ariaLabel??undefined,ariaLabelledby:o.ariaLabelledby??undefined,describedBy:o.ariaDescribedby??undefined,
        invalid:o.invalid,inline:o.inline,disabled:o.disabled,readonly:o.readOnly,clearable:o.clearable,align:o.popoverAlign,wide:kind(props)==='wheel'&&Boolean(o.enableTime),rangeWidth,
        dialogLabel:settings.pickerLabel??'Date picker',clearLabel:settings.clearLabel??'Clear date',placeholder:o.placeholder??(isCalendar&&mode(props)==='range'?datePlaceholder+' – '+datePlaceholder:datePlaceholder),
@@ -227,6 +229,30 @@ function configuration():EditableConfig<NativeDatePickerFieldOptions,CalendarSel
    resetDraft(){const previous=draft;draft=undefined;return ()=>{draft=previous;};}
  };
 }
-export function mountDatePickerField(host:HTMLElement,options:NativeDatePickerFieldOptions={}){
- return mountEditablePicker(host,options,configuration());
+export function mountDatePickerField(host:HTMLElement,options:NativeDatePickerFieldOptions={}):EditablePickerBinding<NativeDatePickerFieldOptions,CalendarSelectionValue>{
+ return mountEditablePicker<CalendarSelectionValue,NativeDatePickerFieldOptions>(host,options,configuration());
+}
+
+/** Calendar-specific field contract with the shared native implementation. */
+export function mountCalendarDatePickerField(host:HTMLElement,initial:NativeCalendarDatePickerFieldOptions={}):EditablePickerBinding<NativeCalendarDatePickerFieldOptions,CalendarSelectionValue>{
+ function adapt(props:NativeCalendarDatePickerFieldOptions):InternalOptions{
+   const {options,id,ariaLabel,ariaLabelledby,describedBy,invalid,align,...field}=props;
+   const {formatValue,...settings}=options??{};
+   return {...field,calendarFormatValue:formatValue,
+     options:{...settings,view:'calendar',enableTime:false,triggerId:id,ariaLabel,ariaLabelledby,ariaDescribedby:describedBy,invalid,popoverAlign:align}};
+ }
+ let options={...initial};
+ const binding=mountEditablePicker(host,adapt(options),configuration(true));
+ let revision=0,disposed=false;
+ return {
+   element:binding.element,get value(){return binding.value;},get open(){return binding.open;},
+   show:binding.show,close:binding.close,focus:binding.focus,
+   update(patch){
+     if(disposed)return;
+     const token=++revision,next={...options,...patch};
+     binding.update(adapt(next));
+     if(!disposed&&token===revision)options=next;
+   },
+   destroy(){if(disposed)return;disposed=true;revision++;binding.destroy();}
+ };
 }

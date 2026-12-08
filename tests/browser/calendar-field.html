@@ -1,0 +1,5 @@
+<!doctype html><html lang="en" data-palm-theme="midnight"><head><meta charset="utf-8"><title>Standalone calendar field</title></head><body><form id="form"><main id="host"><span id="keep">Keep</span></main></form><script type="module">
+import {mountCalendarDatePickerField} from '../../dist/index.js';import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';import '@palmui/popover/dropdown-menu.css';import '../../styles/index.css';
+const events=[],calendar=mountCalendarDatePickerField(document.querySelector('#host'),{name:'date',label:'Calendar',id:'custom-calendar',format:'iso',value:new Date(2026,6,14),options:{locale:'en',now:()=>new Date(2026,6,15),formatValue:(value,mode)=>mode+':'+value.getDate()},onChange:(value,reason)=>events.push([value?.getDate(),reason])});
+window.api={calendar,events};document.body.dataset.ready='true';
+</script></body></html>
