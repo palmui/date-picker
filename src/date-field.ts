@@ -1,5 +1,5 @@
 import { CalendarDatePicker, CalendarSelectionController, DatePicker, DatePickerController, type DatePickerWidgetOptions, type CalendarSelectionValue, type CalendarSelectionMode, type CalendarChangeReason, type DatePickerChangeReason } from '@shelamkoff/date-picker';
-import { dateTextPlaceholder, formatDateText, formatSelectionText, parseDateText, parseSelectionText, resolveDateFormat, exactLocalDateTimes, dayInterval, normalizeBounds } from '@shelamkoff/date-picker/core';
+import { dateTextPlaceholder, formatDateText, formatSelectionText, parseDateText, parseSelectionText, resolveDateFormat, exactLocalDateTimes, dayInterval, normalizeBounds, resolveDateTextBounds } from '@shelamkoff/date-picker/core';
 import { normalizeCalendarSelection, calendarFormValue, inclusiveRangeDays, definedPickerOptions, pickerSelectionKey } from './model.js';
 import { defaultDateRangePresets } from './range-presets.js';
 import { pickerIcon } from './icons.js';
@@ -28,12 +28,14 @@ const calendarLabels={pickerLabel:'Выбор даты',todayLabel:'Сегодн
 function calendarSettings(props:NativeDatePickerFieldOptions):CalendarPickerOptions{
  const o=props.options??{};
  const {formatValue:_format,...rest}=o;
- return {...(russian(o.locale)?calendarLabels:{}),monthYearNavigation:true,...rest,mode:mode(props),inline:true,
+ const bounds=resolveDateTextBounds(rest);
+ return {...(russian(o.locale)?calendarLabels:{}),monthYearNavigation:true,...bounds,mode:mode(props),inline:true,
    months:mode(props)==='range'&&o.months===2?2:1,showToday:o.showToday??o.showNow,clearable:Boolean(o.inline&&o.clearable),formatValue:null};
 }
 function dateSettings(props:NativeDatePickerFieldOptions):DateTimePickerOptions{
  const o=props.options??{};
- return {...(russian(o.locale)?{pickerLabel:'Выбор даты',nowLabel:'Сейчас',clearLabel:'Очистить дату',dayLabel:'День',monthLabel:'Месяц',yearLabel:'Год',hourLabel:'Часы',minuteLabel:'Минуты'}:{}),...o,inline:true,clearable:Boolean(o.inline&&o.clearable)};
+ const bounds=resolveDateTextBounds(o,o.enableTime);
+ return {...(russian(o.locale)?{pickerLabel:'Выбор даты',nowLabel:'Сейчас',clearLabel:'Очистить дату',dayLabel:'День',monthLabel:'Месяц',yearLabel:'Год',hourLabel:'Часы',minuteLabel:'Минуты'}:{}),...bounds,inline:true,clearable:Boolean(o.inline&&o.clearable)};
 }
 function validSelection(props:NativeDatePickerFieldOptions,value:CalendarSelectionValue):CalendarSelectionValue|undefined{
  try{return new CalendarSelectionController(definedPickerOptions(calendarSettings(props)),value).value;}
@@ -46,7 +48,7 @@ function normalizeDate(props:NativeDatePickerFieldOptions,value:Date):Date|null{
 type CalendarTimeSettings=PickerOptional<Omit<DatePickerWidgetOptions,'value'|'onChange'>>;
 function sameDay(a:Date,b:Date){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();}
 function dayBounds(props:NativeDatePickerFieldOptions,day:Date){
- const o=props.options??{},bounds=normalizeBounds(o.minDate,o.maxDate,true);
+ const o=resolveDateTextBounds(props.options??{},true),bounds=normalizeBounds(o.minDate,o.maxDate,true);
  const interval=dayInterval(day.getFullYear(),day.getMonth()+1,day.getDate(),true);
  if(!interval)return null;
  const minDate=bounds.min&&bounds.min>interval[0]?bounds.min:interval[0];

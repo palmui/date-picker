@@ -102,3 +102,14 @@ test('calendar time columns do not offer a nonexistent DST hour',async({browser}
   expect(hours.length).toBeGreaterThan(0);expect(hours).toContain(1);expect(hours).not.toContain(2);
  }finally{await context.close();}
 });
+
+test('native editable dates share the text domain of the standalone engine',async({page})=>{
+ const result=await page.evaluate(()=>{
+   const {date,range}=window.api;
+   const beyond=new Date(0);beyond.setFullYear(10001,0,1);
+   date.update({value:beyond,options:{view:'wheel'}});
+   let rejected=false;try{range.update({value:{start:beyond,end:beyond},options:{view:'calendar',mode:'range'}})}catch(error){rejected=error instanceof RangeError;}
+   return {date:date.value.getFullYear(),form:new FormData(document.querySelector('#form')).get('date'),rejected};
+ });
+ expect(result).toEqual({date:9999,form:'9999-12-31',rejected:true});
+});
