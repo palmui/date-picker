@@ -2,19 +2,33 @@ import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('date field rejects invalid date, commits form value and supports a calendar-time inline switch',async({page})=>{
  const input=page.getByRole('combobox',{name:'Date'});await input.fill('2026-02-31');await input.press('Enter');await expect(input).toHaveAttribute('aria-invalid','true');
+ expect(await page.evaluate(()=>({day:window.api.date.value.getDate(),form:new FormData(document.querySelector('#form')).get('date'),events:window.api.events}))).toEqual({day:14,form:'2026-07-14',events:[]});
+ expect(await input.evaluate(el=>el.validity.customError)).toBe(true);
  await input.fill('2026-07-20');await input.press('Enter');await expect(input).toHaveValue('2026-07-20');expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('date'))).toBe('2026-07-20');
  await page.evaluate(()=>window.api.date.update({options:{view:'calendar',enableTime:true,locale:'en',inline:true,now:window.api.now}}));await expect(input).toHaveCount(0);await expect(page.locator('.palm-ui-date-picker__calendar-time-wheels')).toBeVisible();
  expect(await page.evaluate(()=>window.api.events)).toEqual([['2026-07-20','input']]);
 });
 test('range presets draft does not change the form until apply, and Escape discards the next draft',async({page})=>{
  const input=page.getByRole('combobox',{name:'Range'});await input.press('ArrowDown');await expect(page.getByRole('dialog',{name:'Date picker'})).toBeVisible();
+ const read=()=>page.evaluate(()=>{
+  const {range,events}=window.api,v=range.value;
+  return {start:v.start?.getDate()??null,end:v.end?.getDate()??null,form:new FormData(document.querySelector('#form')).get('range'),events,open:range.open};
+ });
  await page.getByRole('button',{name:'Last 7 days',exact:true}).click();
- expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('range'))).toBe('');
- await page.getByRole('button',{name:'Apply',exact:true}).click();await expect(input).toHaveValue(/2026-07-08.*2026-07-14/);
+ expect(await read()).toEqual({start:null,end:null,form:'',events:[],open:true});
+ const apply=page.getByRole('button',{name:'Apply',exact:true});await expect(apply).toBeEnabled();
+ await apply.click();await expect(input).toHaveValue(/2026-07-08.*2026-07-14/);
  expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('range'))).toBe('2026-07-08/2026-07-14');
- await input.press('ArrowDown');await page.getByRole('button',{name:'Last 30 days',exact:true}).click();await page.keyboard.press('Escape');
+ const committed={start:8,end:14,form:'2026-07-08/2026-07-14',events:[['2026-07-08','2026-07-14','select']],open:false};
+ expect(await read()).toEqual(committed);
+ await input.press('ArrowDown');await page.getByRole('button',{name:'Last 30 days',exact:true}).click();
+ expect(await read()).toEqual({...committed,open:true});
+ await page.keyboard.press('Escape');
  await expect(input).toHaveValue(/2026-07-08.*2026-07-14/);
- expect(await page.evaluate(()=>window.api.events)).toEqual([['2026-07-08','2026-07-14','select']]);
+ expect(await read()).toEqual(committed);
+ // Reopening and applying without another edit must not resurrect the canceled draft.
+ await input.press('ArrowDown');await expect(apply).toBeEnabled();await apply.click();
+ expect(await read()).toEqual(committed);
  await page.evaluate(()=>{window.api.date.destroy();window.api.range.destroy();});await expect(page.locator('.palm-ui-date-picker')).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
 });
 
@@ -28,7 +42,7 @@ test('form reset discards range confirmation draft and restores committed date m
  await expect(date).toHaveValue('2026-07-14');await expect(range).toHaveValue('');
  await expect(page.getByRole('dialog',{name:'Date picker'})).toHaveCount(0);
  expect(await page.evaluate(()=>Object.fromEntries(new FormData(document.querySelector('#form'))))).toEqual({date:'2026-07-14',range:''});
- expect(await page.evaluate(()=>window.api.events.slice(-2))).toEqual([['2026-07-14','reset'],[null,null,'reset']]);
+ expect(await page.evaluate(()=>window.api.events)).toEqual([['2026-07-20','input'],['2026-07-08','2026-07-14','select'],['2026-07-14','reset'],[null,null,'reset']]);
 });
 
 test('closed fields normalize external dates and reject unavailable calendar selections',async({page})=>{
@@ -54,13 +68,16 @@ test('typed wheel dates cannot silently clamp outside the configured bounds',asy
 test('a failed formatter update keeps the committed date and native form unchanged',async({page})=>{
  const input=page.getByRole('combobox',{name:'Date'});
  const result=await page.evaluate(()=>{
-   const {date,now}=window.api;let rejected=false;
-   try{date.update({value:new Date(2026,6,21),options:{view:'wheel',now,formatValue(){throw Error('format failure');}}});}
-   catch(error){rejected=error.message==='format failure';}
-   return {rejected,value:date.value.getDate(),form:new FormData(document.querySelector('#form')).get('date')};
+   const {date,now}=window.api,original=date.element.querySelector('input[type=text]'),failure=new Error('format failure');
+   let rejected=false,entered=0,proposed;
+   try{date.update({value:new Date(2026,6,21),options:{view:'wheel',now,formatValue(value){entered++;proposed=value.getDate();throw failure;}}});}
+   catch(error){rejected=error===failure;}
+   return {rejected,entered,proposed,value:date.value.getDate(),form:new FormData(document.querySelector('#form')).get('date'),sameInput:date.element.querySelector('input[type=text]')===original,events:window.api.events};
  });
- expect(result).toEqual({rejected:true,value:14,form:'2026-07-14'});
+ expect(result).toEqual({rejected:true,entered:1,proposed:21,value:14,form:'2026-07-14',sameInput:true,events:[]});
  await expect(input).toHaveValue('2026-07-14');
+ await input.fill('2026-07-23');await input.press('Enter');
+ expect(await page.evaluate(()=>({value:window.api.date.value.getDate(),form:new FormData(document.querySelector('#form')).get('date'),events:window.api.events}))).toEqual({value:23,form:'2026-07-23',events:[['2026-07-23','input']]});
 });
 test('a failing open wheel update rolls back the field, model and form',async({page})=>{
  const input=page.getByRole('combobox',{name:'Date'});
@@ -97,7 +114,7 @@ test.describe(() => {
   const hour=page.locator('.palm-ui-date-picker__calendar-time-wheels').getByRole('listbox',{name:'Hours',exact:true});
   await expect(hour).toBeVisible();
   const hours=(await hour.getByRole('option').allTextContents()).map(Number);
-  expect(hours.length).toBeGreaterThan(0);expect(hours).toContain(1);expect(hours).not.toContain(2);
+  expect([...hours].sort((a,b)=>a-b)).toEqual([0,1,...Array.from({length:21},(_,i)=>i+3)]);
  });
 });
 
