@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('date field rejects invalid date, commits form value and supports a calendar-time inline switch',async({page})=>{
  const input=page.getByRole('combobox',{name:'Date'});await input.fill('2026-02-31');await input.press('Enter');await expect(input).toHaveAttribute('aria-invalid','true');
@@ -78,10 +78,9 @@ test('a failing open wheel update rolls back the field, model and form',async({p
  expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('date'))).toBe('2026-07-22');
 });
 
-test('calendar time wheels and typed values preserve the later DST fold occurrence',async({browser})=>{
- const context=await browser.newContext({timezoneId:'America/New_York'});
- try{
-  const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+test.describe(() => {
+ test.use({timezoneId:'America/New_York'});
+ test('calendar time wheels and typed values preserve the later DST fold occurrence',async({page})=>{
   await page.evaluate(()=>window.api.date.update({value:new Date('2024-11-03T06:30:00Z'),options:{view:'calendar',enableTime:true,locale:'en',inline:true,now:()=>new Date('2024-11-03T06:30:00Z')}}));
   const minute=page.locator('.palm-ui-date-picker__calendar-time-wheels').getByRole('listbox',{name:'Minutes',exact:true});
   await minute.focus();await minute.press('ArrowDown');
@@ -89,18 +88,17 @@ test('calendar time wheels and typed values preserve the later DST fold occurren
   await page.evaluate(()=>window.api.date.update({options:{view:'calendar',enableTime:true,locale:'en',inline:false}}));
   const input=page.getByRole('combobox',{name:'Date'});await input.fill('2024-11-03T01:45');await input.press('Enter');
   expect(await page.evaluate(()=>window.api.date.value.toISOString())).toBe('2024-11-03T06:45:00.000Z');
- }finally{await context.close();}
+ });
 });
-test('calendar time columns do not offer a nonexistent DST hour',async({browser})=>{
- const context=await browser.newContext({timezoneId:'America/New_York'});
- try{
-  const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+test.describe(() => {
+ test.use({timezoneId:'America/New_York'});
+ test('calendar time columns do not offer a nonexistent DST hour',async({page})=>{
   await page.evaluate(()=>window.api.date.update({value:new Date('2024-03-10T06:30:00Z'),options:{view:'calendar',enableTime:true,locale:'en',inline:true}}));
   const hour=page.locator('.palm-ui-date-picker__calendar-time-wheels').getByRole('listbox',{name:'Hours',exact:true});
   await expect(hour).toBeVisible();
   const hours=(await hour.getByRole('option').allTextContents()).map(Number);
   expect(hours.length).toBeGreaterThan(0);expect(hours).toContain(1);expect(hours).not.toContain(2);
- }finally{await context.close();}
+ });
 });
 
 test('native editable dates share the text domain of the standalone engine',async({page})=>{
@@ -174,16 +172,15 @@ test('form reset resolves external owners in the field shadow tree, including in
  expect(result).toEqual({before:{time:'10:15',inline:'12:00'},after:{time:'09:30',inline:'11:00'},events:[['time','09:30','reset'],['inline','11:00','reset']],outer:{}});
 });
 
-test('native typed date-time uses the same bounded repeated-minute resolver as the engine',async({browser})=>{
- const context=await browser.newContext({timezoneId:'America/New_York'});
- try {
-  const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+test.describe(() => {
+ test.use({timezoneId:'America/New_York'});
+ test('native typed date-time uses the same bounded repeated-minute resolver as the engine',async({page})=>{
   await page.evaluate(()=>window.api.date.update({value:null,options:{view:'wheel',enableTime:true,minDate:new Date('2024-11-03T06:00:00Z'),maxDate:new Date('2024-11-03T06:59:00Z')}}));
   const input=page.getByRole('combobox',{name:'Date'});
   await input.fill('2024-11-03T01:45');await input.press('Enter');
   await expect(input).toHaveValue('2024-11-03T01:45');
   expect(await page.evaluate(()=>({instant:window.api.date.value?.toISOString(),form:new FormData(document.querySelector('#form')).get('date')}))).toEqual({instant:'2024-11-03T06:45:00.000Z',form:'2024-11-03T01:45'});
- }finally{await context.close();}
+ });
 });
 
 
@@ -200,23 +197,21 @@ test('wheel rejects a disabledDate update atomically without changing the form',
 });
 
 
-test('calendar-time disables a date with no whole minute inside the instant bounds',async({browser})=>{
- const context=await browser.newContext({timezoneId:'UTC'});
- try{
-  const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+test.describe(() => {
+ test.use({timezoneId:'UTC'});
+ test('calendar-time disables a date with no whole minute inside the instant bounds',async({page})=>{
   await page.evaluate(()=>window.api.date.update({value:new Date('2026-07-15T00:00:00Z'),options:{view:'calendar',enableTime:true,locale:'en',inline:true,minDate:new Date('2026-07-14T23:59:30Z'),maxDate:new Date('2026-07-15T00:01:00Z')}}));
   const calendar=page.locator('.palm-ui-date-picker__calendar-time');
   const previous=calendar.getByRole('button',{name:/July 14, 2026/});
   await expect(previous).toBeDisabled();
   await expect(calendar.getByRole('button',{name:/July 15, 2026/})).toBeEnabled();
   expect(await page.evaluate(()=>window.api.date.value.toISOString())).toBe('2026-07-15T00:00:00.000Z');
- }finally{await context.close();}
+ });
 });
 
-test('calendar-time exposes a neighboring civil day briefly available before a midnight rollback',async({browser})=>{
- const context=await browser.newContext({timezoneId:'America/St_Johns'});
- try{
-  const page=await context.newPage();await page.goto('/tests/browser/date-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+test.describe(() => {
+ test.use({timezoneId:'America/St_Johns'});
+ test('calendar-time exposes a neighboring civil day briefly available before a midnight rollback',async({page})=>{
   await page.evaluate(()=>window.api.date.update({value:new Date('2009-11-01T02:00:00Z'),options:{view:'calendar',enableTime:true,locale:'en',inline:true,minDate:new Date('2009-11-01T02:00:00Z'),maxDate:new Date('2009-11-01T03:00:00Z')}}));
   const calendar=page.locator('.palm-ui-date-picker__calendar-time');
   // en uses a Sunday-first week, so November 1 is not an October grid cell.
@@ -225,7 +220,7 @@ test('calendar-time exposes a neighboring civil day briefly available before a m
   await expect(calendar.getByRole('button',{name:/November 1, 2009/})).toBeEnabled();
   await calendar.getByRole('button',{name:/November 1, 2009/}).click();
   expect(await page.evaluate(()=>window.api.date.value.toISOString())).toBe('2009-11-01T02:30:00.000Z');
- }finally{await context.close();}
+ });
 });
 
 

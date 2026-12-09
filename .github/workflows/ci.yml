@@ -62,6 +62,17 @@ jobs:
         run: npm run test:coverage
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:browser
+      - name: Measure browser execution coverage
+        if: matrix.browser == 'chromium'
+        run: npm run test:browser:coverage
+      - name: Upload browser coverage
+        if: always() && matrix.browser == 'chromium'
+        uses: actions/upload-artifact@v4
+        with:
+          name: date-picker-browser-coverage
+          path: coverage/browser/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Verify the packed package in an isolated consumer
         env:
           RELEASE_PACKAGE_DIR: ${{ matrix.browser == 'chromium' && format('{0}/palm-date-picker-release', runner.temp) || '' }}

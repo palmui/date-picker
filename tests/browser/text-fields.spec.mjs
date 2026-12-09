@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/text-fields.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('time validates minute steps and commits normalized value to the form',async({page})=>{
  const input=page.getByRole('combobox',{name:'Time'});await input.fill('09:31');await input.press('Enter');await expect(input).toHaveAttribute('aria-invalid','true');

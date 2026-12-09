@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('text input, invalid draft, escape, form serialization and keyboard popup focus',async({page})=>{
  const input=page.getByRole('combobox',{name:'Date'});await expect(input).toHaveValue('2026-07-14');

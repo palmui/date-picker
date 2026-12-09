@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test('calendar-specific facade preserves formatting, accessibility, Today reason and form values',async({page})=>{
  await page.goto('/tests/browser/calendar-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
  const input=page.getByRole('combobox',{name:'Calendar'});
