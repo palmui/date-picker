@@ -59,3 +59,32 @@ test('closed and headless picker fields reject invalid runtime options eagerly',
  assert.doesNotThrow(()=>resolveDatePickerFieldPresentation({value:null,options:{view:'wheel',formatValue:null}}));
  assert.doesNotThrow(()=>resolveTimePickerFieldPresentation({options:{formatValue:null,now:null}}));
 });
+
+test('headless formatters receive normalized values without altering canonical form values or caller dates',()=>{
+ const original=new Date(2026,6,14),before=original.getTime(),seen=[];
+ const date=resolveDatePickerFieldPresentation({
+  value:original,format:'iso',options:{view:'wheel',locale:'en',minDate:new Date(2026,6,20),
+   formatValue(value){seen.push(value.getDate());value.setDate(1);return 'Formatted';}},
+ });
+ assert.deepEqual(seen,[20]);
+ assert.equal(date.value,'2026-07-20');assert.equal(date.formValue,'2026-07-20');assert.equal(date.displayValue,'Formatted');
+ assert.equal(original.getTime(),before);
+ const start=new Date(2026,6,8),end=new Date(2026,6,14),range=Object.freeze({start,end}),received=[];
+ const calendar=resolveCalendarDatePickerFieldPresentation({
+  value:range,format:'iso',options:{mode:'range',locale:'en',formatValue(value,mode){
+   received.push([mode,value.start.getDate(),value.end.getDate()]);value.start.setDate(1);value.end.setDate(2);return 'Range display';
+  }},
+ });
+ assert.deepEqual(received,[['range',8,14]]);
+ assert.equal(calendar.formValue,'2026-07-08/2026-07-14');assert.equal(calendar.displayValue,'Range display');
+ assert.equal(start.getDate(),8);assert.equal(end.getDate(),14);
+});
+test('headless date and time options preserve disabled and readonly semantics without calling change callbacks',()=>{
+ const callbacks=[];
+ const date=resolveDatePickerFieldPresentation({name:'date',form:'owner',label:'Date',format:'iso',value:new Date(2026,6,14),options:{view:'wheel',disabled:true,readOnly:true,clearable:false},onChange:(...args)=>callbacks.push(args)});
+ assert.equal(date.formValue,'2026-07-14');assert.equal(date.name,'date');assert.equal(date.form,'owner');assert.equal(date.label,'Date');
+ assert.equal(date.disabled,true);assert.equal(date.readonly,true);assert.equal(date.clearable,false);
+ const time=resolveTimePickerFieldPresentation({name:'time',value:'09:45',options:{minuteStep:15,disabled:true,readOnly:true},onChange:(...args)=>callbacks.push(args)});
+ assert.equal(time.formValue,'09:45');assert.equal(time.disabled,true);assert.equal(time.readonly,true);
+ assert.deepEqual(callbacks,[]);
+});
