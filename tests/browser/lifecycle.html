@@ -54,13 +54,23 @@ window.exercisePicker=(family,shadowMode,changes)=>{
   if(family==='time'){
     const input=element.querySelector('input[type=text]');input.value='12:45';input.dispatchEvent(new Event('input',{bubbles:true}));form.reset();
   }
+  // Retain the actual interactive controls while the picker is alive. Querying
+  // only after destruction can silently exercise an empty collection.
+  const buttons=[...element.querySelectorAll('button')],wheels=[...element.querySelectorAll('.sdp-wheel')],inputs=[...element.querySelectorAll('input[type=text]')];
+  if(buttons.length+wheels.length+inputs.length===0)throw new Error(family+' has no interactive lifecycle probe');
   return {finish(){
+    const before=changes.count;
     binding.destroy();binding.destroy();
     if(host.childElementCount!==1||host.firstElementChild!==keep)throw new Error(family+' removed consumer DOM or retained widget DOM');
-    const before=changes.count;
-    for(const button of element.querySelectorAll('button'))button.click();
-    for(const wheel of element.querySelectorAll('.sdp-wheel'))wheel.dispatchEvent(new WheelEvent('wheel',{deltaY:48,bubbles:true,cancelable:true}));
-    if(changes.count!==before)throw new Error(family+' emitted after destruction');
+    if([element,...buttons,...wheels,...inputs].some(node=>node.isConnected))throw new Error(family+' retained a connected owned node');
+    for(const button of buttons)button.click();
+    for(const wheel of wheels)wheel.dispatchEvent(new WheelEvent('wheel',{deltaY:48,bubbles:true,cancelable:true}));
+    for(const input of inputs){
+      input.value='invalid';
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+    }
+    if(changes.count!==before)throw new Error(family+' emitted during or after destruction');
     outer.remove();
   }};
 };
