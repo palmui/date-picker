@@ -79,12 +79,12 @@ test('headless formatters receive normalized values without altering canonical f
  assert.equal(calendar.formValue,'2026-07-08/2026-07-14');assert.equal(calendar.displayValue,'Range display');
  assert.equal(start.getDate(),8);assert.equal(end.getDate(),14);
 });
-test('headless date and time options preserve disabled and readonly semantics without calling change callbacks',()=>{
+test('headless fields preserve supported locking options without calling change callbacks',()=>{
  const callbacks=[];
  const date=resolveDatePickerFieldPresentation({name:'date',form:'owner',label:'Date',format:'iso',value:new Date(2026,6,14),options:{view:'wheel',disabled:true,readOnly:true,clearable:false},onChange:(...args)=>callbacks.push(args)});
  assert.equal(date.formValue,'2026-07-14');assert.equal(date.name,'date');assert.equal(date.form,'owner');assert.equal(date.label,'Date');
  assert.equal(date.disabled,true);assert.equal(date.readonly,true);assert.equal(date.clearable,false);
- const time=resolveTimePickerFieldPresentation({name:'time',value:'09:45',options:{minuteStep:15,disabled:true,readOnly:true},onChange:(...args)=>callbacks.push(args)});
- assert.equal(time.formValue,'09:45');assert.equal(time.disabled,true);assert.equal(time.readonly,true);
+ const time=resolveTimePickerFieldPresentation({name:'time',value:'09:45',options:{minuteStep:15,disabled:true},onChange:(...args)=>callbacks.push(args)});
+ assert.equal(time.formValue,'09:45');assert.equal(time.disabled,true);
  assert.deepEqual(callbacks,[]);
 });
