@@ -29,3 +29,47 @@ test('civil day shifts cross ordinary DST, year and Gregorian cycle boundaries',
     assert.throws(()=>shiftCivilDate(second,Number.MAX_SAFE_INTEGER),RangeError);
   `);
 });
+
+test('civil arithmetic follows independent Gregorian month boundaries and preserves caller dates',()=>{
+ inZone('UTC',`
+  const key=(y,m,d)=>String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  // Independent month lengths, including the century and 400-year rules.
+  for(const year of [0,1,4,99,100,399,400,1582,1899,1900,1999,2000,2023,2024,2100,2400,9998]){
+   const leap=year%4===0&&(year%100!==0||year%400===0);
+   const lengths=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
+   for(let month=1;month<=12;month++){
+    const last=key(year,month,lengths[month-1]);
+    const following=month===12?key(year+1,1,1):key(year,month+1,1);
+    const date=parseCivilDate(last),before=date.getTime();
+    const next=shiftCivilDate(date,1);
+    assert.equal(formatCivilDate(next),following,last);
+    assert.equal(formatCivilDate(shiftCivilDate(next,-1)),last);
+    assert.notEqual(next,date);assert.equal(date.getTime(),before);
+    assert.equal(parseCivilDate(key(year,month,lengths[month-1]+1)),undefined);
+   }
+  }
+  for(const days of [0.5,-0.5,NaN,Infinity,-Infinity,Number.MAX_SAFE_INTEGER+1])
+   assert.throws(()=>shiftCivilDate(parseCivilDate('2026-07-14'),days),RangeError);
+  assert.throws(()=>shiftCivilDate(new Date(NaN),0),RangeError);
+  for(const value of [new Date(NaN),new Date(-62198755200000),new Date(253402300800000)])
+   assert.throws(()=>formatCivilDate(value),RangeError);
+ `);
+});
+test('civil shifts cross ordinary daylight-saving transitions without converting dates to UTC',()=>{
+ for(const [zone,date,next,previous] of [
+  ['Europe/Stockholm','2026-03-29','2026-03-30','2026-03-28'],
+  ['Europe/Stockholm','2026-10-25','2026-10-26','2026-10-24'],
+  ['America/New_York','2026-03-08','2026-03-09','2026-03-07'],
+  ['America/New_York','2026-11-01','2026-11-02','2026-10-31'],
+ ]){
+  inZone(zone,`
+   const date=parseCivilDate(${JSON.stringify(date)}),before=date.getTime();
+   const a=shiftCivilDate(date,1),b=shiftCivilDate(date,-1),same=shiftCivilDate(date,0);
+   assert.equal(formatCivilDate(a),${JSON.stringify(next)});
+   assert.equal(formatCivilDate(b),${JSON.stringify(previous)});
+   assert.equal(date.getTime(),before);assert.equal(same.getTime(),before);assert.notEqual(same,date);
+   assert.equal(formatCivilDate(shiftCivilDate(a,-1)),${JSON.stringify(date)});
+   assert.equal(formatCivilDate(shiftCivilDate(b,1)),${JSON.stringify(date)});
+  `);
+ }
+});
