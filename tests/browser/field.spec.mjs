@@ -2,11 +2,24 @@ import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('text input, invalid draft, escape, form serialization and keyboard popup focus',async({page})=>{
  const input=page.getByRole('combobox',{name:'Date'});await expect(input).toHaveValue('2026-07-14');
- await input.focus();await input.fill('broken');await input.press('Enter');await expect(input).toHaveAttribute('aria-invalid','true');await expect(page.locator('.palm-ui-field__error')).toHaveText('Invalid date');
- expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('date'))).toBe('2026-07-14');
+ await input.focus();await input.fill('broken');await input.press('Enter');await expect(input).toHaveAttribute('aria-invalid','true');
+ const error=page.locator('.palm-ui-field__error');await expect(error).toHaveText('Invalid date');
+ await expect(input).toHaveAttribute('aria-describedby',await error.getAttribute('id'));
+ expect(await input.evaluate(el=>({invalid:el.validity.customError,valid:el.checkValidity()}))).toEqual({invalid:true,valid:false});
+ expect(await page.evaluate(()=>({value:new FormData(document.querySelector('#form')).get('date'),events:window.api.events}))).toEqual({value:'2026-07-14',events:[]});
  await input.press('Escape');await expect(input).toHaveValue('2026-07-14');
- await input.press('ArrowDown');await expect(page.getByRole('dialog',{name:'Choose date'})).toBeVisible();await expect(page.getByRole('button',{name:'Calendar'})).toBeFocused();
- await page.keyboard.press('Escape');await expect(input).toBeFocused();await expect(page.getByRole('dialog')).toHaveCount(0);
+ await expect(error).toHaveCount(0);await expect(input).not.toHaveAttribute('aria-describedby');
+ expect(await input.evaluate(el=>el.checkValidity())).toBe(true);
+ await input.press('ArrowDown');const dialog=page.getByRole('dialog',{name:'Choose date'});await expect(dialog).toBeVisible();await expect(page.getByRole('button',{name:'Calendar'})).toBeFocused();
+ const popup=await dialog.elementHandle();
+ try{
+  await expect(input).toHaveAttribute('aria-expanded','true');await expect(input).toHaveAttribute('aria-controls',await dialog.getAttribute('id'));
+  expect(await dialog.evaluate(el=>el.matches(':popover-open'))).toBe(true);
+  await page.keyboard.press('Escape');await expect(input).toBeFocused();await expect(dialog).toHaveCount(0);
+  await expect(input).toHaveAttribute('aria-expanded','false');await expect(input).not.toHaveAttribute('aria-controls');
+  expect(await popup.evaluate(el=>el.isConnected)).toBe(false);
+  expect(await page.evaluate(()=>window.api.panels)).toEqual(['mount','destroy']);
+ }finally{await popup.dispose();}
  await input.fill('2026-07-20');await input.press('Enter');expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('date'))).toBe('2026-07-20');
  await page.getByRole('button',{name:'Clear date'}).click();await expect(input).toHaveValue('');
  expect(await page.evaluate(()=>window.api.events)).toEqual(['2026-07-20','']);
@@ -36,12 +49,18 @@ test('requestSubmit prevents submission of an invalid uncommitted draft',async({
  const input=page.getByRole('combobox',{name:'Date'});
  await input.click();await input.fill('invalid');
  const result=await page.evaluate(()=>{
-   const form=document.querySelector('#form');let accepted=false;
-   form.addEventListener('submit',event=>{accepted=!event.defaultPrevented;event.preventDefault();});
-   form.requestSubmit();return {accepted,value:new FormData(form).get('date'),events:window.api.events};
+   const form=document.querySelector('#form'),submissions=[];
+   form.addEventListener('submit',event=>{submissions.push({prevented:event.defaultPrevented,value:new FormData(form).get('date')});event.preventDefault();});
+   form.requestSubmit();window.submissions=submissions;
+   return {submissions,value:new FormData(form).get('date'),events:window.api.events};
  });
- expect(result).toEqual({accepted:false,value:'2026-07-14',events:[]});
+ expect(result).toEqual({submissions:[{prevented:true,value:'2026-07-14'}],value:'2026-07-14',events:[]});
  await expect(input).toHaveAttribute('aria-invalid','true');
+ expect(await input.evaluate(el=>el.validity.customError)).toBe(true);
+ await input.fill('2026-09-11');
+ await page.evaluate(()=>document.querySelector('#form').requestSubmit());
+ expect(await page.evaluate(()=>({submissions:window.submissions,events:window.api.events}))).toEqual({submissions:[{prevented:true,value:'2026-07-14'},{prevented:false,value:'2026-09-11'}],events:['2026-09-11']});
+ await expect(input).not.toHaveAttribute('aria-invalid');
 });
 test('submission follows external form ownership and releases its listener',async({page})=>{
  const input=page.getByRole('combobox',{name:'Date'});
