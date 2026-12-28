@@ -2,12 +2,16 @@ import { formatDateText, civilDayNumber } from '@shelamkoff/date-picker/core';
 import type { CalendarSelectionValue, CalendarSelectionMode } from '@shelamkoff/date-picker';
 import { isDateObject } from './snapshot.js';
 
+// Use the Date internal value consistently, even for cross-realm or subclassed Dates.
+const instant = (date:Date):number => Date.prototype.getTime.call(date);
+const boundInstant = (date:Date|null):number|undefined => date==null?undefined:instant(date);
+
 export function pickerSelectionKey(value: CalendarSelectionValue | string | undefined):string {
   if(value===null||value===undefined)return '';
   if(typeof value==='string')return 'text:'+value;
-  if(isDateObject(value))return 'date:'+Date.prototype.getTime.call(value);
-  if('start' in value)return 'range:'+value.start?.getTime()+'/'+value.end?.getTime();
-  return 'multiple:'+value.map(date=>date.getTime()).join(',');
+  if(isDateObject(value))return 'date:'+instant(value);
+  if('start' in value)return 'range:'+boundInstant(value.start)+'/'+boundInstant(value.end);
+  return 'multiple:'+value.map(instant).join(',');
 }
 export function normalizeCalendarSelection(value: CalendarSelectionValue | undefined,mode:CalendarSelectionMode):CalendarSelectionValue{
   if(mode==='multiple')return Array.isArray(value)?value:[];

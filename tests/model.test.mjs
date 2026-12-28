@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {parseCivilDate,formatCivilDate,shiftCivilDate,startOfCivilWeek,normalizeWeekStart,pickerSelectionKey,normalizeCalendarSelection,calendarFormValue,inclusiveRangeDays,defaultDateRangePresets,definedPickerOptions} from '../dist/index.js';
+import {runInNewContext} from 'node:vm';
 test('civil date parsing round trips leap dates and small years without UTC conversion',()=>{for(const key of ['0001-01-01','2024-02-29','2026-03-29','2026-10-25'])assert.equal(formatCivilDate(parseCivilDate(key)),key);for(const key of ['2025-02-29','2026-04-31','2026-13-01','26-01-01','2026-00-01','2026-01-00'])assert.equal(parseCivilDate(key),undefined);});
 test('civil week arithmetic crosses month and year boundaries',()=>{assert.equal(formatCivilDate(startOfCivilWeek(parseCivilDate('2026-01-01'))),'2025-12-29');assert.equal(formatCivilDate(shiftCivilDate(parseCivilDate('2026-03-28'),2)),'2026-03-30');});
 test('selection identity distinguishes types and serializes form values',()=>{const date=parseCivilDate('2026-03-29');assert.notEqual(pickerSelectionKey(date),pickerSelectionKey(String(date.getTime())));assert.deepEqual(normalizeCalendarSelection(date,'range'),{start:null,end:null});assert.deepEqual(calendarFormValue([date]),['2026-03-29']);assert.equal(calendarFormValue({start:date,end:null}),'');assert.equal(inclusiveRangeDays({start:date,end:shiftCivilDate(date,2)}),3);});
@@ -58,4 +59,39 @@ test('selection keys distinguish modes, order, partial bounds and exact instants
  assert.equal(pickerSelectionKey(new Date(a.getTime())),pickerSelectionKey(a));
  assert.notEqual(pickerSelectionKey(new Date(a.getTime()+1)),pickerSelectionKey(a));
  assert.equal(pickerSelectionKey({start:new Date(a),end:new Date(b)}),pickerSelectionKey({start:a,end:b}));
+});
+
+class ConstantTimestampDate extends Date {getTime(){return 0;}}
+const shadowGetTime=time=>Object.defineProperty(new Date(time),'getTime',{value(){throw new Error('overridden method called');}});
+const crossRealmDate=time=>runInNewContext('new Date(time)',{time});
+const crossRealmOverride=time=>runInNewContext('new (class extends Date {getTime(){return 0;}})(time)',{time});
+const selectionShapes=[
+ ['single',(a)=>a],
+ ['multiple',(a,b)=>[a,b]],
+ ['range',(a,b)=>({start:a,end:b})],
+ ['start-only',(a)=>({start:a,end:null})],
+ ['end-only',(a)=>({start:null,end:a})],
+];
+for(const [shape,selection] of selectionShapes){
+ test('selection key uses actual instants for '+shape+' Dates in every realm',()=>{
+  const a=parseCivilDate('2026-07-14'),b=parseCivilDate('2026-07-15');
+  const ordinary=selection(a,b),reversed=selection(b,a);
+  assert.notEqual(pickerSelectionKey(ordinary),pickerSelectionKey(reversed));
+  for(const create of [time=>new ConstantTimestampDate(time),shadowGetTime,crossRealmDate,crossRealmOverride]){
+   const first=create(a.getTime()),second=create(b.getTime());
+   assert.equal(pickerSelectionKey(selection(first,second)),pickerSelectionKey(ordinary));
+   assert.equal(pickerSelectionKey(selection(second,first)),pickerSelectionKey(reversed));
+   assert.notEqual(pickerSelectionKey(selection(first,second)),pickerSelectionKey(selection(second,first)));
+   assert.deepEqual(calendarFormValue(selection(first,second)),calendarFormValue(ordinary));
+   assert.deepEqual(calendarFormValue(selection(second,first)),calendarFormValue(reversed));
+  }
+ });
+}
+test('selection keys preserve invalid Date and empty-bound representations',()=>{
+ const invalid=new Date(NaN),modified=new ConstantTimestampDate(NaN);
+ assert.equal(pickerSelectionKey(modified),pickerSelectionKey(invalid));
+ assert.equal(pickerSelectionKey([modified]),pickerSelectionKey([invalid]));
+ assert.equal(pickerSelectionKey({start:modified,end:null}),pickerSelectionKey({start:invalid,end:null}));
+ assert.equal(pickerSelectionKey({start:null,end:null}),'range:undefined/undefined');
+ assert.equal(pickerSelectionKey([]),'multiple:');
 });
