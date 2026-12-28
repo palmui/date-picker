@@ -244,6 +244,7 @@ function configuration(calendarOnly=false):EditableConfig<InternalOptions,Calend
      const rangeWidth=twoMonths?(withPresets?'both':'months'):withPresets?'presets':undefined;
      const datePlaceholder=dateTextPlaceholder(fmt,!isCalendar&&Boolean(o.enableTime));
      return {...props,value:isCalendar?formatSelectionText(value,fmt):selected?formatDateText(selected,fmt,o.enableTime):'',
+       draftGrammar:fmt+':'+mode(props)+':'+(!isCalendar&&o.enableTime?'time':'date'),
        formValue:isCalendar?calendarFormValue(value):selected?formatDateText(selected,'iso',o.enableTime):'',
        displayValue:props.calendarFormatValue?props.calendarFormatValue(clonePickerValue(value),mode(props)):selected&&mode(props)==='single'?o.formatValue?.(new Date(selected)):undefined,
        id:o.triggerId??undefined,ariaLabel:o.ariaLabel??undefined,ariaLabelledby:o.ariaLabelledby??undefined,describedBy:o.ariaDescribedby??undefined,

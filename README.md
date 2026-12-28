@@ -66,6 +66,8 @@ An editable field that is natively disabled (including by an ancestor fieldset) 
 
 The low-level panel factory may close or destroy the field during creation. A panel returned after its mount has been retired is destroyed immediately; a later mount gets a fresh content container and cannot be replaced by the retired panel.
 
+A date field discards uncommitted text and its draft validation error when the effective input grammar (resolved date format, selection mode, or date/time input) changes; the committed value is retained and configuration updates emit no value change. Locale changes that resolve to the same grammar, labels and custom placeholders do not discard the draft on their own. The low-level field accepts an optional stable `draftGrammar` key for this purpose.
+
 For popup fields, a panel is staged before the opening is published. `open`, the expanded ARIA state and `onOpenChange(true)` reflect an accepted opening (after native `beforetoggle` when supported), not an attempt. A canceled opening disposes the staged panel without an open/close notification and allows an immediate retry. A callback may close or destroy the accepted popup before positioning and focus.
 
 Call `binding.flushFormReset()` before synchronously constructing `new FormData(form)` immediately after `form.reset()`. For several editable picker bindings, flush each one first. The method reconciles completed reset events without committing an unvalidated text draft, never settles a reset event still being dispatched, and leaves unrelated form controls (including duplicate names) untouched.

@@ -14,6 +14,8 @@ export interface PickerFieldPresentation extends PickerFieldProps {
   value:string;
   formValue?:string|readonly string[]|undefined;
   displayValue?:string|undefined;
+  /** Change the grammar key when an existing text draft must not be reinterpreted. */
+  draftGrammar?:string|undefined;
   inline?:boolean|undefined;
   disabled?:boolean|undefined;
   readonly?:boolean|undefined;
@@ -272,11 +274,12 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
   return {element:root,input,get open(){return visible;},show,close,focus,reset,refreshFormOwner:bindSubmitRoot,update(patch){
     if(disposed)return;
     const next={...options,...patch},inlineChanged=Boolean(next.inline)!==Boolean(options.inline),valueChanged=next.value!==options.value,alignChanged=next.align!==options.align;
+    const grammarChanged=next.draftGrammar!==options.draftGrammar;
     const becameLocked=Boolean(next.disabled||next.readonly)&&!Boolean(options.disabled||options.readonly);
     // Discard pending input before removing or disabling its editable control.
     // Leaving an invalid draft visible in a read-only field would diverge
     // from the committed form value, and could block validation when unlocked.
-    if(inlineChanged||becameLocked||valueChanged){draft=next.value;dirty=false;invalid=false;}
+    if(inlineChanged||becameLocked||valueChanged||grammarChanged){draft=next.value;dirty=false;invalid=false;}
     if(inlineChanged){if(visible||openingRevision===panelRevision)close();else releasePanel();}
     options=next;bindSubmitRoot();
     if((visible||openingRevision===panelRevision)&&options.disabled)close();

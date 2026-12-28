@@ -73,7 +73,7 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
       clearTimeout(task);pending.settle();
     }
   }
-  let presentation=config.presentation(options,value);
+  let presentation=config.presentation(options,value),parsingGrammar=presentation.draftGrammar;
   function refresh(){
     if(disposed)return;
     const token=revision,next=config.presentation(options,value);
@@ -88,10 +88,10 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   function apply(nextOptions:Options,nextValue:Value):number|undefined{
     const beforeRevision=revision,nextPresentation=config.presentation(nextOptions,nextValue);
     if(disposed||revision!==beforeRevision)return;
-    const previousOptions=options,previousValue=value,previousPresentation=presentation;
+    const previousOptions=options,previousValue=value,previousPresentation=presentation,previousGrammar=parsingGrammar;
     const token=++revision;
     const restoreDraft=config.resetDraft?.();
-    options=nextOptions;value=nextValue;
+    options=nextOptions;value=nextValue;parsingGrammar=nextPresentation.draftGrammar;
     let fieldAttempted=false;
     try{
       panel?.sync();
@@ -103,7 +103,7 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
       return token;
     }catch(cause){
       if(!disposed&&revision===token){
-        revision++;options=previousOptions;value=previousValue;presentation=previousPresentation;restoreDraft?.();
+        revision++;options=previousOptions;value=previousValue;presentation=previousPresentation;parsingGrammar=previousGrammar;restoreDraft?.();
         try{
           if(fieldAttempted)field?.update(previousPresentation);
           panel?.sync();
@@ -132,7 +132,12 @@ export function mountEditablePicker<Value extends CalendarSelectionValue|string,
   field=mountPickerField(host,{
     ...presentation,
     beforeCommit:flushResets,
-    submit(text){const next=config.parse(text,options,value);if(next===undefined)return false;publish(next,text?'input':'clear');return true;},
+    submit(text){
+      // Caller-owned widget callbacks can trigger a submit during configuration
+      // staging, before the field has discarded a draft from the old grammar.
+      if(parsingGrammar!==presentation.draftGrammar)return false;
+      const next=config.parse(text,options,value);if(next===undefined)return false;publish(next,text?'input':'clear');return true;
+    },
     mountPanel(content){const mounted=config.panel(content,context);panel=mounted;try{mounted.sync();}catch(cause){panel=undefined;mounted.destroy();throw cause;}return {focus:()=>mounted.focus(),destroy(){if(panel===mounted)panel=undefined;mounted.destroy();}};},
     onOpenChange(){config.resetDraft?.();}
   });
