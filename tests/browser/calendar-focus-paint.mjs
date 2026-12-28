@@ -2,7 +2,7 @@ import {expect} from './coverage-fixture.mjs';
 
 const day=(page,n)=>page.locator('.sdp-calendar__day:not(.is-outside)').filter({hasText:new RegExp('^'+n+'$')});
 
-async function capture(page,locator){
+export async function capture(page,locator){
  const box=await locator.boundingBox();expect(box).not.toBeNull();
  const x=Math.floor(box.x)-4,y=Math.floor(box.y)-4;
  const clip={x,y,width:Math.ceil(box.x+box.width)+4-x,height:Math.ceil(box.y+box.height)+4-y};
@@ -10,7 +10,7 @@ async function capture(page,locator){
  return {png:png.toString('base64'),clip,box};
 }
 
-async function difference(page,before,after){
+export async function difference(page,before,after){
  expect(after.clip).toEqual(before.clip);expect(after.box).toEqual(before.box);
  return page.evaluate(async({before,after})=>{
   async function decode(data){

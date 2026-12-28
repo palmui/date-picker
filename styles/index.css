@@ -124,6 +124,11 @@
 }
 
 @media (forced-colors: active) {
+  /* Today is independent of the selection rim and keyboard focus outline. */
+  .palm-ui-date-picker .sdp-calendar__day.is-today {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.15em;
+  }
   .palm-ui-date-picker .sdp-calendar__day:is(.is-selected, .is-range-start, .is-range-end)::after {
     content: '';
     position: absolute;
