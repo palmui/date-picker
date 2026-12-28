@@ -124,7 +124,18 @@
 }
 
 @media (forced-colors: active) {
-  .palm-ui-date-picker .sdp-calendar__day.is-selected,
+  .palm-ui-date-picker .sdp-calendar__day:is(.is-selected, .is-range-start, .is-range-end)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid Highlight;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .palm-ui-date-picker .sdp-calendar__day:is(.is-selected, .is-range-start, .is-range-end):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
   .palm-ui-date-picker .sdp-wheel__option.is-selected { outline: 1px solid Highlight; outline-offset: -1px; }
   .palm-ui-date-picker .sdp-calendar__cell::before { background: Highlight; opacity: 0.35; forced-color-adjust: none; }
   .palm-ui-date-picker .sdp-wheel:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
