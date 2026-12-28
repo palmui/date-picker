@@ -123,6 +123,14 @@
   border-radius: var(--sdp-radius);
 }
 
+/* The wheel's focus outline must remain distinct from the selected center
+   band without being clipped by the surrounding scroll container. */
+.palm-ui-date-picker .sdp-wheel:focus-visible {
+  outline: 2px solid var(--sdp-focus);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
 @media (forced-colors: active) {
   /* Today is independent of the selection rim and keyboard focus outline. */
   .palm-ui-date-picker .sdp-calendar__day.is-today {
@@ -160,5 +168,5 @@
   }
   .palm-ui-date-picker .sdp-wheel__option.is-selected { outline: 1px solid Highlight; outline-offset: -1px; }
   .palm-ui-date-picker .sdp-calendar__cell::before { background: Highlight; opacity: 0.35; forced-color-adjust: none; }
-  .palm-ui-date-picker .sdp-wheel:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+  .palm-ui-date-picker .sdp-wheel:focus-visible { outline-color: Highlight; }
 }
