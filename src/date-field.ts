@@ -235,7 +235,7 @@ function configuration(calendarOnly=false):EditableConfig<InternalOptions,Calend
      if(kind(props)==='calendar')return new CalendarSelectionController(definedPickerOptions(calendarSettings(props)),selection).value;
      const date=dateValue(selection);
      const normalized=new DatePickerController(definedPickerOptions(dateSettings(props)),date).value;
-     if(kind(props)==='calendar-time')new CalendarSelectionController(definedPickerOptions({...calendarSettings(props),mode:'single'}),normalized);
+     if(kind(props)==='calendar-time')new CalendarSelectionController(definedPickerOptions({...calendarSettings(props),mode:'single' as const}),normalized);
      return normalized;
    },
    presentation(props,value){

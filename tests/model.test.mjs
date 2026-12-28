@@ -4,7 +4,14 @@ test('civil week arithmetic crosses month and year boundaries',()=>{assert.equal
 test('selection identity distinguishes types and serializes form values',()=>{const date=parseCivilDate('2026-03-29');assert.notEqual(pickerSelectionKey(date),pickerSelectionKey(String(date.getTime())));assert.deepEqual(normalizeCalendarSelection(date,'range'),{start:null,end:null});assert.deepEqual(calendarFormValue([date]),['2026-03-29']);assert.equal(calendarFormValue({start:date,end:null}),'');assert.equal(inclusiveRangeDays({start:date,end:shiftCivilDate(date,2)}),3);});
 test('range presets preserve the caller date and handle year boundary',()=>{const today=parseCivilDate('2026-01-15');const presets=defaultDateRangePresets(false);const range=presets.find(p=>p.label==='Last quarter').value(today);assert.equal(formatCivilDate(range.start),'2025-10-01');assert.equal(formatCivilDate(range.end),'2025-12-31');assert.equal(formatCivilDate(today),'2026-01-15');assert.notEqual(presets[0].value(today).end,today);});
 
-test('engine option normalization retains null and false but omits undefined',()=>{assert.deepEqual(definedPickerOptions({a:undefined,b:null,c:false,d:0}),{b:null,c:false,d:0});});
+test('engine option normalization retains defined falsey values but omits undefined',()=>{
+ const omitted=definedPickerOptions({step:undefined,disabled:undefined,nullable:undefined});
+ for(const key of ['step','disabled','nullable'])assert.equal(Object.hasOwn(omitted,key),false);
+ assert.deepEqual(omitted,{});
+ const present=definedPickerOptions({step:0,disabled:false,nullable:null,empty:''});
+ for(const key of ['step','disabled','nullable','empty'])assert.equal(Object.hasOwn(present,key),true);
+ assert.deepEqual(present,{step:0,disabled:false,nullable:null,empty:''});
+});
 
 test('week start is independent of locale and handles all seven weekdays and invalid configuration',()=>{
  const date=parseCivilDate('2026-07-15'); // Wednesday.

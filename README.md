@@ -32,7 +32,7 @@ The civil subpath needs no widget engine. A civil date is not a UTC timestamp.
 - `shiftCivilDate(date, days)` returns a new Date; invalid or out-of-range shifts, including a nominal target day skipped by the local timezone, throw RangeError.
 - `normalizeWeekStart(value = 1)` returns an integer weekday 0–6, defaulting to Monday (1) for invalid input.
 - `startOfCivilWeek(date, weekStartsOn = 1)` returns the start of the corresponding civil week.
-- `pickerSelectionKey`, `normalizeCalendarSelection`, `calendarFormValue`, `inclusiveRangeDays` and range-preset helpers support single, multiple and range values. `definedPickerOptions` omits undefined keys.
+- `pickerSelectionKey`, `normalizeCalendarSelection`, `calendarFormValue`, `inclusiveRangeDays` and range-preset helpers support single, multiple and range values. `definedPickerOptions` omits undefined keys from option records, keeps null, false and zero, and types possibly omitted keys as optional.
 
 The native `mountWheelDatePicker`, `mountCalendarDatePicker`, `mountTimePicker` and `mountPeriodPicker` expose the upstream widget as `binding.widget` and remove only their own container on `destroy()`. Use the lower-level mounts for the engine's own field, or the editable field mounts below for the Palm presentation. 
 

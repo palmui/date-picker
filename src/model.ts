@@ -26,8 +26,13 @@ export function inclusiveRangeDays(value:CalendarSelectionValue):number{
   return Math.max(0,ordinal(value.end)-ordinal(value.start)+1);
 }
 
-/** The upstream engine distinguishes an omitted option from an explicit value. */
-export type DefinedPickerOptions<T> = { [K in keyof T]: Exclude<T[K], undefined> };
+/** The upstream engine distinguishes an omitted option from an explicit value.
+ * Keys whose values may be undefined can be absent after normalization. */
+export type DefinedPickerOptions<T> = {
+  [K in keyof T as undefined extends T[K] ? never : K]: T[K]
+} & {
+  [K in keyof T as undefined extends T[K] ? K : never]?: Exclude<T[K], undefined>
+};
 export function definedPickerOptions<T extends object>(options:T):DefinedPickerOptions<T> {
   return Object.fromEntries(Object.entries(options).filter(([,value])=>value!==undefined)) as DefinedPickerOptions<T>;
 }
