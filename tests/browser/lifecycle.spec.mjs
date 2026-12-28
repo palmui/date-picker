@@ -1,7 +1,12 @@
 import { markerNames, retentionAudit } from '../heap-retention.mjs';
-import { test, expect } from '@playwright/test';
+import { CDP_RETENTION_TAG, CDP_RETENTION_REASON } from '../../scripts/coverage-run-manifest.mjs';
+import { test, expect } from './coverage-fixture.mjs';
 
 test.use({ reducedMotion:'no-preference', timezoneId:'UTC' });
+// Coverage instrumentation can retain script state. Keep the CDP memory
+// probes in the normal Chromium run, with explicit skips in the coverage run.
+const cdpTest=process.env.PALMUI_BROWSER_COVERAGE==='1'?test.skip:test;
+const cdpDetails={tag:CDP_RETENTION_TAG,annotation:{type:'coverage-exclusion',description:CDP_RETENTION_REASON}};
 async function fixture(page){
  await page.goto('/tests/browser/lifecycle.html');
  await expect(page.locator('body')).toHaveAttribute('data-ready','true');
@@ -99,7 +104,7 @@ test('native and editable pickers release resources after active mount, reopen a
     for(const key of ['listeners','observations','frames','timers'])expect(result.peaks[key],key).toBeGreaterThan(0);
 });
 
-test('Chromium DOM counters remain bounded after repeated native and editable lifecycle operations',async({page,browserName})=>{
+cdpTest('Chromium DOM counters remain bounded after repeated native and editable lifecycle operations',cdpDetails,async({page,browserName})=>{
  test.skip(browserName!=='chromium','CDP counters are available only in Chromium');
  test.setTimeout(60_000);
  await fixture(page);
@@ -125,7 +130,7 @@ test('Chromium DOM counters remain bounded after repeated native and editable li
 });
 
 
-test('Chromium heap snapshots release native and editable bindings, elements and callbacks',async({page,browserName})=>{
+cdpTest('Chromium heap snapshots release native and editable bindings, elements and callbacks',cdpDetails,async({page,browserName})=>{
  test.skip(browserName!=='chromium','CDP heap snapshots are available only in Chromium');
  test.setTimeout(120_000);
  await fixture(page);
