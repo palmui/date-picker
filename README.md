@@ -62,4 +62,6 @@ Native editable bindings rebind form listeners on user interaction and explicit 
 
 Form reset reconciliation runs after the cancelable native reset event and its default action. A newer successful update or text edit supersedes an older pending reset. Canceled resets do not change the picker model. Native `requestSubmit()` reconciles completed pending resets before submit listeners read the field and its hidden form values. Direct `form.submit()` bypasses submit handlers; it does not force reconciliation.
 
+An editable field that is natively disabled (including by an ancestor fieldset) discards its pending text and draft error at a commit attempt without publishing a change or blocking form submission. Form ownership and the first-legend exception follow the browser's native rules.
+
 Call `binding.flushFormReset()` before synchronously constructing `new FormData(form)` immediately after `form.reset()`. For several editable picker bindings, flush each one first. The method reconciles completed reset events without committing an unvalidated text draft, never settles a reset event still being dispatched, and leaves unrelated form controls (including duplicate names) untouched.

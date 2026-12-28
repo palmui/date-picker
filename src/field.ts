@@ -128,6 +128,13 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
   function focus(){if(disposed)return;bindSubmitRoot();if(options.inline)panel?.focus();else if(input.isConnected)input.focus({preventScroll:true});}
   function commit(){
     if(!disposed)options.beforeCommit?.();
+    // Native disabledness includes ancestor fieldsets and their first-legend
+    // exception. A disabled editor must not publish or invalidate a form
+    // during blur or requestSubmit, even if it has an earlier draft/error.
+    if(!disposed&&!committing&&!options.inline&&input.matches(':disabled')){
+      if(dirty||invalid)reset();
+      return true;
+    }
     if(!dirty||options.disabled||options.readonly||disposed||committing)return !invalid;
     committing=true;
     try{
