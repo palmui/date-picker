@@ -30,6 +30,7 @@ export interface PickerFieldOptions extends PickerFieldPresentation {
   /** Reconcile completed native form actions before accepting a draft. */
   beforeCommit?:()=>void;
   mountPanel(content:HTMLElement):PickerFieldPanel;
+  /** Reports committed popup visibility, not an attempted or vetoed opening. */
   onOpenChange?:((open:boolean)=>void)|undefined;
 }
 export interface PickerFieldBinding {
@@ -63,7 +64,7 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
   const message=make(document,'span');message.setAttribute('aria-live','polite');
   const popup=make(document,'div');let content=make(document,'div');popup.id=id+'-panel';popup.append(content);
   let panel:PickerFieldPanel|undefined,positioner:Positioner|undefined,removeOutside:(()=>void)|undefined,observer:ResizeObserver|undefined;
-  let panelRevision=0,contentRevision=0,mountingRevision:number|undefined;
+  let panelRevision=0,contentRevision=0,mountingRevision:number|undefined,openingRevision:number|undefined;
   let hiddenInputs:HTMLInputElement[]=[];
   let submitRoot:Node|undefined;
   let timeIcon:boolean|undefined;
@@ -170,20 +171,20 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
     }finally{committing=false;}
   }
   function close(restoreFocus=false){
-    if(!visible)return;
-    visible=false;syncOpen();
+    const wasVisible=visible;
+    if(!wasVisible&&openingRevision!==panelRevision)return;
+    openingRevision=undefined;visible=false;syncOpen();
     try{releasePosition();hideNativePopover(popup);}finally{
-      releasePanel();options.onOpenChange?.(false);
+      releasePanel();if(wasVisible)options.onOpenChange?.(false);
       if(restoreFocus&&!disposed)focus();
     }
   }
   function dismiss(){if(!disposed){commit();close();}}
   function position(focusPicker=false){
-    releasePosition();measure();popup.style.visibility='hidden';
-    showNativePopover(popup);
+    const revision=panelRevision;releasePosition();measure();popup.style.visibility='hidden';
     const binding=observeAnchoredPosition({anchor,panel:popup,content,align:options.align??'start',tokenPrefix:'dropdown-menu',fitAvailableHeight:true,scrollBehavior:'dismiss',
-      onDismiss:dismiss,onPosition(p){if(!visible)return;Object.assign(popup.style,{left:p.left+'px',top:p.top+'px',width:p.width+'px',height:p.height+'px',maxHeight:p.maxHeight+'px',visibility:'visible'});popup.style.setProperty('--palm-anchored-content-max-height',p.contentMaxHeight+'px');}});
-    if(!visible){binding.destroy();return;}
+      onDismiss:dismiss,onPosition(p){if(!visible||revision!==panelRevision)return;Object.assign(popup.style,{left:p.left+'px',top:p.top+'px',width:p.width+'px',height:p.height+'px',maxHeight:p.maxHeight+'px',visibility:'visible'});popup.style.setProperty('--palm-anchored-content-max-height',p.contentMaxHeight+'px');}});
+    if(!visible||revision!==panelRevision){binding.destroy();return;}
     positioner=binding;removeOutside=listenOutside(root,dismiss);
     if(focusPicker)panel?.focus();
   }
@@ -191,13 +192,24 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
     bindSubmitRoot();
     if(disposed||options.inline||options.disabled||!root.isConnected)return;
     if(visible){if(focusPicker)panel?.focus();return;}
-    const revision=panelRevision;visible=true;syncOpen();
+    const revision=panelRevision;
+    if(openingRevision===revision)return;
+    openingRevision=revision;
+    const current=()=>!disposed&&revision===panelRevision&&openingRevision===revision;
     try{
+      if(!mountPanel()||!current())return;
+      measure();popup.style.visibility='hidden';
+      showNativePopover(popup);
+      if(!current())return;
+      // beforetoggle can veto the native opening without throwing. Retire the
+      // staged panel without publishing ARIA, notifications or positioning.
+      if(typeof popup.showPopover==='function'&&popup.hasAttribute('popover')&&!popup.matches(':popover-open')){close();return;}
+      visible=true;syncOpen();
       options.onOpenChange?.(true);
-      if(!visible||disposed||revision!==panelRevision)return;
-      if(!mountPanel()||!visible||disposed||revision!==panelRevision)return;
+      if(!current()||!visible)return;
       position(focusPicker);
-    }catch(cause){if(revision===panelRevision&&!disposed)close();throw cause;}
+    }catch(cause){if(current())close();throw cause;}
+    finally{if(openingRevision===revision)openingRevision=undefined;}
   }
   // requestSubmit() does not blur the focused input. Commit before the
   // form's submit listeners/default action can read the hidden form values.
@@ -265,9 +277,9 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
     // Leaving an invalid draft visible in a read-only field would diverge
     // from the committed form value, and could block validation when unlocked.
     if(inlineChanged||becameLocked||valueChanged){draft=next.value;dirty=false;invalid=false;}
-    if(inlineChanged){if(visible)close();else releasePanel();}
+    if(inlineChanged){if(visible||openingRevision===panelRevision)close();else releasePanel();}
     options=next;bindSubmitRoot();
-    if(visible&&options.disabled)close();
+    if((visible||openingRevision===panelRevision)&&options.disabled)close();
     presentation();
     if(options.inline)mountPanel();else if(visible&&alignChanged)position();else positioner?.update();
   },destroy};

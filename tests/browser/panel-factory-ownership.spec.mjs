@@ -1,6 +1,6 @@
 import {test,expect} from './coverage-fixture.mjs';
 
-for(const mode of ['close','destroy','replace','ordinary','before-close','before-destroy']){
+for(const mode of ['close','destroy','replace','ordinary','callback-close','callback-destroy']){
  test('picker panel factory ownership: '+mode,async({page})=>{
   await page.goto('/tests/browser/field.html');
   await expect(page.locator('body')).toHaveAttribute('data-ready','true');
@@ -16,8 +16,8 @@ for(const mode of ['close','destroy','replace','ordinary','before-close','before
     onOpenChange(open){
      notifications.push(open);
      if(open&&++openingCount===1){
-      if(mode==='before-close')field.close();
-      if(mode==='before-destroy')field.destroy();
+      if(mode==='callback-close')field.close();
+      if(mode==='callback-destroy')field.destroy();
      }
     },
     mountPanel(content){
@@ -66,18 +66,18 @@ for(const mode of ['close','destroy','replace','ordinary','before-close','before
   const snapshot=({connected=true,open=false,panel=null,focusCalls=[],notifications=[],openings=[],mounts=[],destroyed=[]}={})=>({
    connected,open,expanded:connected?String(open):null,controls:open,dialogs:open?1:0,topLayer:open?1:0,panels:panel===null?[]:[panel],late:0,actualFocus:panel,focusCalls,notifications,openings,mounts,destroyed,deliveries:panel===null?[]:[panel],errors:[],marker:true
   });
-  if(mode==='destroy'||mode==='before-destroy'){
-   const mounts=mode==='destroy'?[1]:[];
-   const terminal=snapshot({connected:false,notifications:[true],mounts,destroyed:mounts});
+  if(mode==='destroy'||mode==='callback-destroy'){
+   const callback=mode==='callback-destroy',mounts=[1];
+   const terminal=snapshot({connected:false,notifications:callback?[true]:[],openings:callback?[true]:[],mounts,destroyed:mounts});
    expect(result).toEqual({first:terminal,retired:terminal,reopened:terminal,final:terminal});
-  }else if(mode==='close'||mode==='before-close'){
-   const mounts=mode==='close'?[1]:[],id=mounts.length+1;
-   const closed=snapshot({notifications:[true,false],mounts,destroyed:mounts});
-   const reopened=snapshot({open:true,panel:id,focusCalls:[id],notifications:[true,false,true],openings:[true],mounts:[...mounts,id],destroyed:mounts});
-   const final=snapshot({connected:false,focusCalls:[id],notifications:[true,false,true,false],openings:[true],mounts:[...mounts,id],destroyed:[...mounts,id]});
+  }else if(mode==='close'||mode==='callback-close'){
+   const callback=mode==='callback-close',mounts=[1],id=2,notifications=callback?[true,false]:[],openings=callback?[true]:[];
+   const closed=snapshot({notifications,openings,mounts,destroyed:mounts});
+   const reopened=snapshot({open:true,panel:id,focusCalls:[id],notifications:[...notifications,true],openings:[...openings,true],mounts:[...mounts,id],destroyed:mounts});
+   const final=snapshot({connected:false,focusCalls:[id],notifications:[...notifications,true,false],openings:[...openings,true],mounts:[...mounts,id],destroyed:[...mounts,id]});
    expect(result).toEqual({first:closed,retired:closed,reopened,final});
   }else{
-   const replace=mode==='replace',id=replace?2:1,prior=replace?[1]:[],mounts=[...prior,id],notifications=replace?[true,false,true]:[true];
+   const replace=mode==='replace',id=replace?2:1,prior=replace?[1]:[],mounts=[...prior,id],notifications=[true];
    const first=snapshot({open:true,panel:id,focusCalls:[id],notifications,openings:[true],mounts,destroyed:prior});
    const retired=snapshot({focusCalls:[id],notifications:[...notifications,false],openings:[true],mounts,destroyed:mounts});
    const next=id+1,reopened=snapshot({open:true,panel:next,focusCalls:[id,next],notifications:[...notifications,false,true],openings:[true,true],mounts:[...mounts,next],destroyed:mounts});
