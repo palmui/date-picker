@@ -141,6 +141,15 @@
     outline: 2px solid Highlight;
     outline-offset: 1px;
   }
+  .palm-ui-date-picker .sdp-period__cell[aria-pressed="true"],
+  [data-palm-theme="graphite"] .palm-ui-date-picker .sdp-period__cell[aria-pressed="true"]:hover:not(:disabled, [aria-disabled="true"]) {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .palm-ui-date-picker .sdp-period__cell[aria-pressed="true"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
   .palm-ui-date-picker .sdp-wheel__option.is-selected { outline: 1px solid Highlight; outline-offset: -1px; }
   .palm-ui-date-picker .sdp-calendar__cell::before { background: Highlight; opacity: 0.35; forced-color-adjust: none; }
   .palm-ui-date-picker .sdp-wheel:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
