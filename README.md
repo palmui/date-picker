@@ -64,6 +64,8 @@ Form reset reconciliation runs after the cancelable native reset event and its d
 
 An editable field that is natively disabled (including by an ancestor fieldset) discards its pending text and draft error at a commit attempt without publishing a change or blocking form submission. Form ownership and the first-legend exception follow the browser's native rules.
 
+The low-level panel factory may close or destroy the field during creation. A panel returned after its mount has been retired is destroyed immediately; a later mount gets a fresh content container and cannot be replaced by the retired panel.
+
 Call `binding.flushFormReset()` before synchronously constructing `new FormData(form)` immediately after `form.reset()`. For several editable picker bindings, flush each one first. The method reconciles completed reset events without committing an unvalidated text draft, never settles a reset event still being dispatched, and leaves unrelated form controls (including duplicate names) untouched.
 
 The Chromium browser-coverage run accounts for one capture per passing test, including the portable lifecycle test. Its summary explicitly lists the two CDP memory probes excluded from instrumentation; they still run in the ordinary Chromium suite.

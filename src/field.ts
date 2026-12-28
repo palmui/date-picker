@@ -61,8 +61,9 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
   const clear=make(document,'button','palm-ui-input-action'),toggle=make(document,'button','palm-ui-input-action');clear.type='button';toggle.type='button';
   clear.append(pickerIcon(document,'x'));toggle.setAttribute('aria-haspopup','dialog');trailing.append(toggle);shell.append(input,trailing);anchor.append(shell);
   const message=make(document,'span');message.setAttribute('aria-live','polite');
-  const popup=make(document,'div'),content=make(document,'div');popup.id=id+'-panel';popup.append(content);
+  const popup=make(document,'div');let content=make(document,'div');popup.id=id+'-panel';popup.append(content);
   let panel:PickerFieldPanel|undefined,positioner:Positioner|undefined,removeOutside:(()=>void)|undefined,observer:ResizeObserver|undefined;
+  let panelRevision=0,contentRevision=0,mountingRevision:number|undefined;
   let hiddenInputs:HTMLInputElement[]=[];
   let submitRoot:Node|undefined;
   let timeIcon:boolean|undefined;
@@ -118,10 +119,35 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
     }
     syncForm();syncOpen();display();
   }
-  function mountPanel(){if(panel)return;root.append(popup);try{panel=options.mountPanel(content);}catch(cause){popup.remove();content.replaceChildren();throw cause;}}
+  function mountPanel():boolean{
+    if(panel)return true;
+    const revision=panelRevision;
+    if(mountingRevision===revision)return false;
+    // A caller can still write into a retired factory's content until it
+    // returns. Give each new mount its own container, preserving presentation.
+    if(contentRevision!==revision){
+      content=content.cloneNode(false) as HTMLDivElement;
+      popup.replaceChildren(content);contentRevision=revision;
+    }
+    const target=content;mountingRevision=revision;root.append(popup);
+    try{
+      const mounted=options.mountPanel(target);
+      if(disposed||revision!==panelRevision){
+        try{mounted.destroy();}finally{target.replaceChildren();}
+        return false;
+      }
+      panel=mounted;return true;
+    }catch(cause){
+      target.replaceChildren();if(revision===panelRevision)popup.remove();
+      throw cause;
+    }finally{if(mountingRevision===revision)mountingRevision=undefined;}
+  }
   function releasePanel(){
-    const old=panel;panel=undefined;
-    try{old?.destroy();}finally{content.replaceChildren();popup.remove();}
+    // Retire the attempt before invoking any caller-owned cleanup.
+    panelRevision++;const old=panel,target=content;panel=undefined;
+    try{old?.destroy();}finally{
+      target.replaceChildren();if(content===target)popup.remove();
+    }
   }
   function releasePosition(){positioner?.destroy();positioner=undefined;removeOutside?.();removeOutside=undefined;}
   function reset(){draft=options.value;dirty=false;invalid=false;display();}
@@ -165,8 +191,13 @@ export function mountPickerField(host:HTMLElement,initial:PickerFieldOptions):Pi
     bindSubmitRoot();
     if(disposed||options.inline||options.disabled||!root.isConnected)return;
     if(visible){if(focusPicker)panel?.focus();return;}
-    visible=true;syncOpen();
-    try{options.onOpenChange?.(true);if(!visible||disposed)return;mountPanel();position(focusPicker);}catch(cause){close();throw cause;}
+    const revision=panelRevision;visible=true;syncOpen();
+    try{
+      options.onOpenChange?.(true);
+      if(!visible||disposed||revision!==panelRevision)return;
+      if(!mountPanel()||!visible||disposed||revision!==panelRevision)return;
+      position(focusPicker);
+    }catch(cause){if(revision===panelRevision&&!disposed)close();throw cause;}
   }
   // requestSubmit() does not blur the focused input. Commit before the
   // form's submit listeners/default action can read the hidden form values.
