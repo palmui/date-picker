@@ -179,8 +179,8 @@ function configuration(calendarOnly=false):EditableConfig<InternalOptions,Calend
      if(event.defaultPrevented||disposed)return;const target=event.target as Element|null,control=target?.closest?.<HTMLButtonElement>('button[data-index]');
      if(!control||control.matches(':disabled')||!presetButtons.includes(control))return;const value=presetValues[Number(control.dataset.index)];if(value!==undefined)select(value,'select');
    }
-   function discard(){draft=undefined;context.refresh();context.close();}
-   function commit(){const props=context.options(),value=current();if(locked(props)||!value||!('start'in value)||!value.start||!value.end||!inclusiveRangeDays(value))return;const valid=validSelection(props,value);if(valid!==undefined)context.publish(valid,'select',true);}
+   function discard(event:MouseEvent){if(event.defaultPrevented||disposed)return;draft=undefined;context.refresh();context.close();}
+   function commit(event:MouseEvent){if(event.defaultPrevented||disposed)return;const props=context.options(),value=current();if(locked(props)||!value||!('start'in value)||!value.start||!value.end||!inclusiveRangeDays(value))return;const valid=validSelection(props,value);if(valid!==undefined)context.publish(valid,'select',true);}
    presetList.addEventListener('click',choosePreset);cancel.element.addEventListener('click',discard);apply.element.addEventListener('click',commit);
    return {sync,focus:widget.focus,destroy(){if(disposed)return;disposed=true;presetList.removeEventListener('click',choosePreset);cancel.element.removeEventListener('click',discard);apply.element.removeEventListener('click',commit);try{widget.destroy();}finally{layout.remove();footer.remove();}}};
  }
