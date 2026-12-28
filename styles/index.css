@@ -146,6 +146,14 @@
     background: Highlight;
     color: HighlightText;
   }
+  .palm-ui-date-picker .sdp-period__cell[aria-current="date"]::after {
+    background: CanvasText;
+  }
+  .palm-ui-date-picker .sdp-period__cell[aria-current="date"][aria-pressed="true"]::after,
+  [data-palm-theme="graphite"] .palm-ui-date-picker .sdp-period__cell[aria-current="date"][aria-pressed="true"]::after {
+    content: '';
+    background: HighlightText;
+  }
   .palm-ui-date-picker .sdp-period__cell[aria-pressed="true"]:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 1px;
